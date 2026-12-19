@@ -2,24 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dual-key PUF verifier</title>
-<meta name="claude:search" content="A phone-friendly web tool that reads an optical physically unclonable function from photos, verifies a device by its structural Serial Key and luminescent PL Key, and records each step in a hash-chained ledger. It has three modes: camera verification with a verified or rejected verdict, key renewal that only proceeds when the structural key matches, and an animated supply-chain walkthrough with counterfeit and process-violation cases. Looks like a precision instrument readout in aluminium grey with an orange pointer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141517">
+<title>PUF Verifier</title>
+<meta name="claude:search" content="A phone-style app for an optical physically unclonable function with two keys: an invariant structural Serial Key read under visible light and a renewable luminescent PL Key read under UV. A home launcher opens key enrollment, test verification, a supply-chain run across manufacturer, packaging, distributor and customer, and serial-gated key renewal, each recorded in a hash-chained ledger. Looks like a precision instrument in aluminium grey and black with an orange accent.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#5d6268,#9aa0a6);--line:light-dark(#cfd2d6,#2e3135);--acc:#ff4f00;--ok:light-dark(#0f7b3f,#3ccf7c);--bad:light-dark(#c4261d,#ff6b5e)}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f8f8f9,#1e2023);--card2:light-dark(#dfe1e4,#26292d);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#5d6268,#9aa0a6);--line:light-dark(#d0d3d7,#2f3236);--acc:#ff4f00;--ok:light-dark(#0f7b3f,#3ccf7c);--bad:light-dark(#c4261d,#ff6b5e);--outer:light-dark(#cfd2d6,#0b0c0d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-weight:500;line-height:1.1;margin:0}
-button,select,input{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:disabled{opacity:.4;cursor:not-allowed}
-button:focus-visible,select:focus-visible,input:focus-visible,label.btn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
-select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+[hidden]{display:none!important}
+body{background:var(--outer);color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;display:grid;place-items:center;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .mono{font-family:"Geist Mono",ui-monospace,monospace}
 .mut{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -28,598 +26,705 @@ select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border
 <body>
 
 <style>
-header{border-bottom:1px solid var(--line);padding:20px 0 0}
-header h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.02em}
-header p{margin:6px 0 16px;color:var(--mut);max-width:70ch}
-nav{display:flex;gap:4px;overflow-x:auto}
-nav a{flex:none;padding:12px 14px;text-decoration:none;color:var(--mut);border-bottom:3px solid transparent;font-weight:500}
-nav a[aria-current=true]{color:var(--ink);border-color:var(--acc)}
-#dbline{font-size:13px}
+#app{position:relative;width:100vw;height:100dvh;overflow:hidden;background:var(--bg)}
+@media(min-width:700px) and (min-height:640px){#app{width:420px;height:min(880px,calc(100dvh - 40px));border-radius:40px;border:10px solid #0d0e10;box-shadow:0 30px 80px rgba(0,0,0,.35)}}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .34s;will-change:transform}
+.scr>header{display:flex;align-items:center;gap:6px;min-height:60px;padding:max(10px,env(safe-area-inset-top)) 12px 6px}
+.scr>header h1{font-size:19px;font-weight:600;margin:0;flex:1;letter-spacing:-.01em}
+.scr>.body{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 18px 18px}
+.scr>footer{display:grid;gap:8px;padding:10px 18px max(18px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.scr>footer:empty{display:none}
+.ib{width:44px;height:44px;border-radius:22px;border:0;background:transparent;display:grid;place-items:center;flex:none}
+.ib:hover{background:var(--card2)}
+.ib svg{width:24px;height:24px}
+.btn{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:16px;padding:0 18px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.lbl{font-size:13px;color:var(--mut);margin:16px 0 6px;font-weight:500}
+.lead{color:var(--mut);font-size:15px;margin:0 0 14px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
-<header>
-  <div class="wrap">
-    <h1>Dual-key PUF verifier</h1>
-    <p>Reads the invariant Serial Key from a visible-light photo and the renewable PL Key from a UV photo, then records every decision in a hash-chained ledger. <span id="dbline" class="mut"></span></p>
-    <nav>
-      <a href="#verify" data-v="verify">1. Camera verification</a>
-      <a href="#renew" data-v="renew">2. Serial-gated renewal</a>
-      <a href="#chain" data-v="chain">3. Supply-chain run</a>
-    </nav>
-  </div>
-</header>
+<div id="app"></div>
 
 <style>
-main{padding:20px 0 40px}
-.view{display:none}.view.on{display:block}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.card h2{font-size:22px;margin-bottom:4px}
-.card>p{margin:0 0 12px;color:var(--mut);font-size:15px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.field{display:grid;gap:4px;margin-bottom:12px}
-.field>span{font-size:14px;color:var(--mut)}
-.slot{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-bottom:12px}
-.slot h3{font-size:15px;margin-bottom:8px}
-.slot .stage{position:relative;margin-top:8px;touch-action:none;display:none}
-.slot .stage.on{display:block}
-.slot canvas.view{width:100%;height:auto;display:block;border-radius:6px;background:#000}
-.slot video{width:100%;display:none;border-radius:6px;background:#000}.slot canvas.ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}.slot .ctl{margin-top:8px}
-.slot .hint{font-size:13px;color:var(--mut);margin-top:6px}
-label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);cursor:pointer;background:var(--card)}
-label.btn input{position:absolute;opacity:0;width:1px;height:1px}
-.verdict{border-radius:12px;padding:18px;margin-top:4px;border:2px solid var(--line)}
-.verdict b{display:block;font-size:clamp(34px,7vw,56px);letter-spacing:-.02em;line-height:1}
-.verdict.ok{border-color:var(--ok)}.verdict.ok b{color:var(--ok)}
-.verdict.bad{border-color:var(--bad)}.verdict.bad b{color:var(--bad)}
-.verdict.wait b{color:var(--mut);font-size:28px}
+.home-top{padding:22px 2px 6px}
+.home-top h1{font-size:34px;font-weight:600;letter-spacing:-.03em;margin:0;line-height:1.05}
+.home-top p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.tile{position:relative;aspect-ratio:1/1.02;border-radius:22px;border:1px solid var(--line);background:var(--card);padding:14px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s}
+.tile:active{transform:scale(.97)}
+.tile .n{font:500 13px "Geist Mono",monospace;color:var(--mut)}
+.tile .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--ink);color:var(--bg)}
+.tile .ic svg{width:26px;height:26px}
+.tile b{font-size:17px;font-weight:600;line-height:1.15;display:block}
+.tile small{display:block;font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.3}
+.tile.first .ic{background:var(--acc);color:#fff}
+.tile:disabled{opacity:1;cursor:not-allowed}
+.tile:disabled>*{opacity:.35}
+.tile:disabled .lock{opacity:1}
+.tile .lock{position:absolute;top:12px;right:12px;width:22px;height:22px;color:var(--mut)}
+.dev{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--card);width:100%;text-align:left;margin-bottom:8px}
+.dev img,.dev canvas{width:48px;height:48px;border-radius:10px;flex:none;image-rendering:pixelated;background:#000}
+.dev b{display:block;font-weight:600}
+.dev small{color:var(--mut);font-size:13px}
+.dev.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.homebar{display:flex;gap:8px;margin-top:14px}
+.homebar .btn{flex:1;min-height:46px;font-size:15px}
+</style>
+
+<style>
+.steps{display:flex;gap:6px;margin:2px 0 16px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .3s}
+.steps i.on{background:var(--acc)}
+.hero{border-radius:20px;background:var(--card);border:1px solid var(--line);padding:18px;text-align:center}
+.hero .big{width:72px;height:72px;border-radius:24px;background:var(--ink);color:var(--bg);display:grid;place-items:center;margin:4px auto 12px}
+.hero .big svg{width:38px;height:38px}
+.hero h2{font-size:22px;margin:0 0 6px;font-weight:600}
+.hero p{margin:0;color:var(--mut);font-size:15px}
+.kgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kgrid figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}
+.kgrid canvas{width:100%;aspect-ratio:1;display:block;border-radius:8px;image-rendering:pixelated;margin-bottom:5px;background:#000}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.stats div{background:var(--card2);border-radius:12px;padding:10px}
+.stats small{display:block;color:var(--mut);font-size:12px}
+.stats b{font:600 18px "Geist Mono",monospace}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+.field{width:100%;min-height:54px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:18px}
+.fade{animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.done-mark{width:96px;height:96px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;margin:40px auto 18px;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
+.done-mark svg{width:52px;height:52px;stroke-width:2.6}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-top:10px}
+.toggle input{width:48px;height:28px;appearance:none;border-radius:14px;background:var(--line);position:relative;transition:background .2s;flex:none;cursor:pointer}
+.toggle input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle input:checked{background:var(--acc)}
+.toggle input:checked::after{transform:translateX(20px)}
+</style>
+
+<style>
+.verdict{border-radius:22px;padding:22px 18px;text-align:center;color:#fff;margin-bottom:14px;animation:pop .45s cubic-bezier(.2,1.2,.4,1) both}
+.verdict.ok{background:var(--ok)}.verdict.bad{background:var(--bad)}
+.verdict svg{width:48px;height:48px;stroke-width:2.4}
+.verdict b{display:block;font-size:34px;letter-spacing:-.02em;line-height:1.05;margin-top:4px}
+.verdict span{display:block;font-size:14.5px;opacity:.92;margin-top:6px}
 .meter{margin:12px 0}
 .meter .lab{display:flex;justify-content:space-between;font-size:14px}
-.meter .bar{position:relative;height:14px;background:light-dark(#dcdfe2,#2a2d31);border-radius:7px;margin-top:4px}
-.meter .fill{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--ink)}
+.meter .bar{position:relative;height:12px;background:var(--card2);border-radius:6px;margin-top:5px}
+.meter .fill{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--ink);transition:width .6s}
 .meter .th{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--acc)}
-.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.keys figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}
-.keys canvas{width:100%;image-rendering:pixelated;border-radius:4px;display:block;margin-bottom:4px}
-.busy{font-size:14px;color:var(--acc);min-height:22px}
-details.set{margin-top:16px}
-details.set summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut)}
-.steps{display:grid;gap:12px}
-.lock{opacity:.45;pointer-events:none}
 </style>
-<main class="wrap">
-
-<section class="view" id="v-verify">
-  <div class="grid2">
-    <div class="card">
-      <h2>Enroll a device</h2>
-      <p>Photograph the film under visible light and under UV. The keys and their threshold-filter masks become the device's first ledger entries.</p>
-      <label class="field"><span>Device ID</span><input type="text" id="enId" value="PUF-001"></label>
-      <div id="enVis"></div>
-      <div id="enUv"></div>
-      <div class="row"><button class="pri" id="enBtn">Enroll</button><button id="enVirt">Make a virtual film</button></div>
-      <div class="busy" id="enBusy"></div>
-    </div>
-    <div class="card">
-      <h2>Verify with a phone camera</h2>
-      <p>Pick the device the label claims to be, take a visible photo (and a UV photo if you have a UV lamp), and get a verdict.</p>
-      <label class="field"><span>Claimed device</span><select id="veDev"></select></label>
-      <div id="veVis"></div>
-      <div id="veUv"></div>
-      <label class="row" style="min-height:44px;font-size:15px"><input type="checkbox" id="veAuto" style="width:20px;height:20px"> Live camera: capture and verify automatically, then keep scanning</label>
-      <button class="pri" id="veBtn">Verify</button>
-      <div class="busy" id="veBusy"></div>
-      <div id="veOut"></div>
-    </div>
-  </div>
-</section>
-
-<section class="view" id="v-renew">
-  <div class="grid2">
-    <div class="card">
-      <h2>Renew a PL Key</h2>
-      <p>A new PL Key is written to the ledger only after the Serial Key proves this is the same physical device. A substitute film cannot inherit the record.</p>
-      <label class="field"><span>Device</span><select id="rnDev"></select></label>
-      <div class="steps">
-        <div>
-          <h3 style="font-size:17px;margin-bottom:8px">Step 1. Prove identity</h3>
-          <div id="rnVis"></div>
-          <button class="pri" id="rnChk">Check Serial Key</button>
-          <div class="busy" id="rnBusy1"></div>
-        </div>
-        <div id="rnStep2" class="lock">
-          <h3 style="font-size:17px;margin-bottom:8px">Step 2. Reset, re-spray, register</h3>
-          <div id="rnUv"></div>
-          <button class="pri" id="rnReg">Register new PL Key</button>
-          <div class="busy" id="rnBusy2"></div>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Outcome</h2>
-      <div id="rnOut"><div class="verdict wait"><b>Waiting for Step 1</b></div></div>
-      <h3 style="font-size:17px;margin:18px 0 8px">PL Key history of this device</h3>
-      <div id="rnHist" class="mut" style="font-size:14px">No device selected.</div>
-    </div>
-  </div>
-</section>
 
 <style>
-.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 4px}
-.node{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font-size:14px;transition:border-color .2s}
-.node b{display:block;font-size:15px}
-.node .st{color:var(--mut);font-size:13px;margin-top:2px}
-.node.cur{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.node.ok .st{color:var(--ok)}.node.bad .st{color:var(--bad)}
-.rail{height:4px;background:var(--line);border-radius:2px;position:relative;margin:4px 0 16px}
-.rail i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:2px;transition:width .4s}
-.film{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.film figure{margin:0;font-size:12px;color:var(--mut);text-align:center}
-.film canvas{width:100%;display:block;border-radius:6px;background:#000;margin-bottom:4px}
-.log{list-style:none;padding:0;margin:0;max-height:440px;overflow:auto;font-size:14px}
-.log li{padding:8px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:5.5em 1fr;gap:8px}
-.log li .n{color:var(--mut)}
-.log li.ok b{color:var(--ok)}.log li.bad b{color:var(--bad)}
-@media(max-width:560px){.track{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.route{position:relative;margin:4px 0 6px;padding-left:4px}
+.stop{display:grid;grid-template-columns:34px 1fr;gap:10px;position:relative;padding-bottom:12px}
+.stop::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.stop:last-child::before{display:none}
+.stop .dot{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;font:600 13px "Geist Mono",monospace;color:var(--mut);transition:all .3s;z-index:1}
+.stop .dot svg{width:18px;height:18px;stroke-width:2.6}
+.stop b{display:block;font-weight:600;line-height:34px;height:34px}
+.stop small{display:block;color:var(--mut);font-size:13px;margin-top:-4px}
+.stop.cur .dot{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 20%,transparent)}
+.stop.ok .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.stop.ok::before{background:var(--ok)}
+.stop.bad .dot{background:var(--bad);border-color:var(--bad);color:#fff}
+.stop.ok small{color:var(--ok)}.stop.bad small{color:var(--bad)}
+.films{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.films canvas{width:100%;aspect-ratio:1;border-radius:12px;display:block;background:#0c0d0f}
+.films figure{margin:0;font-size:12px;color:var(--mut);text-align:center}
+.evlog{list-style:none;margin:0;padding:0;font-size:13.5px}
+.evlog li{padding:7px 0;border-bottom:1px solid var(--line);animation:fade .3s ease both}
+.evlog li b.ok{color:var(--ok)}.evlog li b.bad{color:var(--bad)}
+.seg{display:flex;background:var(--card2);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;min-height:40px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.blk{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.blk .t{display:flex;justify-content:space-between;gap:8px}
+.blk .h{font-size:12px;color:var(--mut)}
+.blk .ok{color:var(--ok);font-weight:600}.blk .bad{color:var(--bad);font-weight:600}
+textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px;font:13px "Geist Mono",monospace;color:var(--ink)}
+.set{display:grid;gap:4px;margin-bottom:14px}
+.set span{font-size:14px;color:var(--mut)}
 </style>
-<section class="view" id="v-chain">
-  <div class="card">
-    <h2>One film through the supply chain</h2>
-    <p>A virtual M-SCP film is made, encoded, and checked at each node. Every key below is extracted from rendered photos by the same code the camera mode uses; nothing is scripted except where the attack happens.</p>
-    <div class="row">
-      <label class="field" style="margin:0"><span>Scenario</span>
-        <select id="scn">
-          <option value="ok">Authorized route</option>
-          <option value="sub">Case 1: product swapped in transit</option>
-          <option value="viol">Case 2: unauthorized re-processing</option>
-        </select></label>
-      <label class="field" style="margin:0"><span>Pace</span>
-        <select id="pace"><option value="1">Normal</option><option value="0.5">Fast</option><option value="2">Slow</option></select></label>
-      <button class="pri" id="play" style="align-self:end">Run</button>
-      <button id="stop" style="align-self:end" disabled>Stop</button>
-    </div>
-    <div class="track" id="track"></div>
-    <div class="rail"><i id="rail" style="width:0"></i></div>
-    <div class="grid2">
-      <div>
-        <div class="film">
-          <figure><canvas id="cVis" width="384" height="384"></canvas>Visible light (structure)</figure>
-          <figure><canvas id="cUv" width="384" height="384"></canvas>UV (luminescence)</figure>
-        </div>
-        <div class="keys" id="cKeys"></div>
-        <div id="cVerdict" style="margin-top:12px"></div>
-      </div>
-      <div>
-        <h3 style="font-size:17px;margin-bottom:6px">Ledger events</h3>
-        <ul class="log" id="cLog"></ul>
-      </div>
-    </div>
-  </div>
-</section>
 
 <style>
-#ledger{margin-top:24px}
-#ledger .head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:500;color:var(--mut)}
-td.r-ok{color:var(--ok);font-weight:500}td.r-bad{color:var(--bad);font-weight:500}
-pre,.scroll{overflow-x:auto}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.sheet{position:absolute;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .36s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.sh-top{display:flex;align-items:center;gap:6px;padding:max(10px,env(safe-area-inset-top)) 10px 6px}
+.sh-top b{flex:1;text-align:center;font-weight:600}
+.sh-top .ib:hover{background:#222}
+.sh-stage{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none}
+.sh-stage video,.sh-stage canvas.view{max-width:100%;max-height:100%;display:none}
+.sh-stage canvas.ov{position:absolute;pointer-events:none}
+.sh-empty{text-align:center;color:#aaa;padding:24px;font-size:15px;max-width:300px}
+.sh-empty svg{width:56px;height:56px;margin-bottom:10px;color:#666}
+.sh-hint{text-align:center;font-size:13.5px;color:#bbb;min-height:40px;padding:6px 20px}
+.sh-bar{display:flex;align-items:center;justify-content:space-around;padding:10px 20px max(22px,env(safe-area-inset-bottom))}
+.sh-bar .ib{width:56px;height:56px;border-radius:28px;background:#1d1e20;color:#fff;cursor:pointer}
+.sh-bar .ib svg{width:26px;height:26px}
+.sh-bar label.ib input{position:absolute;opacity:0;width:1px;height:1px}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;transition:transform .1s}
+.shutter:active{transform:scale(.92)}
+.shutter:disabled{opacity:.25}
+.sh-confirm{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 18px max(22px,env(safe-area-inset-bottom))}
+.sh-confirm .btn{background:#1d1e20;color:#fff;border-color:#333}
+.sh-confirm .btn.acc{background:var(--acc);border-color:var(--acc)}
+.vmenu{position:absolute;left:12px;right:12px;bottom:110px;background:#1d1e20;border-radius:18px;padding:6px;z-index:2;animation:fade .2s ease both}
+.vmenu button{display:block;width:100%;text-align:left;min-height:48px;border:0;background:transparent;color:#fff;border-radius:12px;padding:0 14px;font-size:15px}
+.vmenu button:hover{background:#2a2b2e}
+.vmenu small{display:block;color:#999;font-size:12px;padding:6px 14px 2px}
+.busy{position:absolute;inset:0;z-index:40;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(6px);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.busy.on{opacity:1;pointer-events:auto}
+.busy div{text-align:center}
+.ring{width:56px;height:56px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--acc);margin:0 auto 14px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.busy p{margin:0;font-weight:500}
+.busy small{color:var(--mut)}
+.toast{position:absolute;left:50%;bottom:110px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:all .25s;z-index:50;pointer-events:none;max-width:86%;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
-<section id="ledger" class="card">
-  <div class="head">
-    <h2>Ledger</h2>
-    <div class="row"><span id="chainOk" class="mut" style="font-size:14px"></span><button id="valBtn">Validate chain</button><button id="cpBtn">Copy records</button><button id="imBtn">Import records</button></div>
-  </div>
-  <div id="imBox" hidden style="margin-bottom:12px"><textarea id="imTxt" rows="4" style="width:100%;font:13px Geist Mono,monospace;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px" placeholder="Paste copied records here"></textarea><div class="row"><button class="pri" id="imGo">Merge</button><span id="imMsg" class="mut" style="font-size:14px"></span></div></div>
-  <p class="mut" style="font-size:14px;margin:0 0 8px">Each block stores SHA-256 hashes of the keys (keys themselves stay in the device registry) and the hash of the previous block.</p>
-  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Time</th><th>Node</th><th>Action</th><th>Device</th><th>Result</th><th>Block hash</th></tr></thead><tbody id="ledBody"></tbody></table></div>
-  <details class="set">
-    <summary>Decision thresholds</summary>
-    <div class="row">
-      <label class="field"><span>Serial Key max HD</span><input type="number" id="thS" step="0.01" min="0" max="0.5" value="0.25"></label>
-      <label class="field"><span>PL Key max HD</span><input type="number" id="thP" step="0.01" min="0" max="0.66" value="0.30"></label>
-      <label class="field"><span>Renewal: max similarity to old PL Key</span><input type="number" id="thR" step="0.01" min="0.3" max="1" value="0.60"></label>
-      <label class="field"><span>Threshold filter (excluded fraction)</span><input type="number" id="thF" step="0.01" min="0" max="0.5" value="0.10"></label>
-    </div>
-    <p class="mut" style="font-size:13px;margin:0">Separation measured on virtual films: same device about 0.07, different device about 0.45 (Serial), re-sprayed film about 0.61 (PL).</p>
-  </details>
-</section>
-</main>
 
 <script src="core.js"></script>
 <script>
 {
-const P = window.PUF;
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P = window.PUF, app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0))));
 const pause = ms => new Promise(r => setTimeout(r, ms));
-const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const I = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  route: '<svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 000-6H9a3 3 0 010-6h7"/></svg>',
+  renew: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.5-4.5M4 4v3h3M4 13a8 8 0 0014.5 4.5M20 20v-3h-3"/></svg>',
+  ledger: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/><path d="M11 7.5h3a2 2 0 012 2V13"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14.3 3h-4l-.4 2.6a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2l.4 2.6h4l.4-2.6a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  img: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M20 16l-5-5-8 8"/></svg>',
+  spark: '<svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg>',
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>',
+  uv: '<svg viewBox="0 0 24 24"><path d="M9 3v6a3 3 0 006 0V3"/><path d="M6 14l3 7 3-7M15 14l3 7 3-7" transform="translate(-1.5 0)"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>',
+};
 
-/* ---------- settings ---------- */
-const TH = () => ({ s: +$('thS').value || 0.25, p: +$('thP').value || 0.3, r: +$('thR').value || 0.6, f: +$('thF').value || 0.1 });
-try { const t = JSON.parse(localStorage.getItem('puf.th') || 'null'); if (t) for (const k of ['thS','thP','thR','thF']) if (t[k] != null) $(k).value = t[k]; } catch {}
-for (const k of ['thS','thP','thR','thF']) $(k).addEventListener('change', () => { try { localStorage.setItem('puf.th', JSON.stringify(Object.fromEntries(['thS','thP','thR','thF'].map(i => [i, $(i).value])))); } catch {} });
-
-/* ---------- store: device registry (off-chain keys) + ledger ---------- */
-const ST = { devices: {}, ledger: [], db: null };
-const saveLocal = () => { try { localStorage.setItem('puf.v1', JSON.stringify({ devices: ST.devices, ledger: ST.ledger })); } catch {} };
-try { const j = JSON.parse(localStorage.getItem('puf.v1') || 'null'); if (j) { ST.devices = j.devices || {}; ST.ledger = j.ledger || []; } } catch {}
+/* ================= store ================= */
+const ST = { devices: {}, ledger: [], db: null, th: { s: 0.25, p: 0.30, r: 0.60, f: 0.10 } };
+const saveLocal = () => { try { localStorage.setItem('puf.v1', JSON.stringify({ devices: ST.devices, ledger: ST.ledger })); localStorage.setItem('puf.th2', JSON.stringify(ST.th)); } catch {} };
+try { const j = JSON.parse(localStorage.getItem('puf.v1') || 'null'); if (j) { ST.devices = j.devices || {}; ST.ledger = j.ledger || []; } const t = JSON.parse(localStorage.getItem('puf.th2') || 'null'); if (t) Object.assign(ST.th, t); } catch {}
 const docId = id => encodeURIComponent(id).replace(/%/g, '_').slice(0, 120);
-async function putDevice(d) {
-  ST.devices[d.id] = d; saveLocal();
-  if (ST.db) try { await ST.db.doc('devices/' + docId(d.id)).set(d); } catch (e) { console.warn(e); }
-}
+const devList = () => Object.values(ST.devices).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+async function putDevice(d) { ST.devices[d.id] = d; saveLocal(); if (ST.db) try { await ST.db.doc('devices/' + docId(d.id)).set(d); } catch (e) { console.warn(e); } }
+async function delDevice(id) { delete ST.devices[id]; saveLocal(); if (ST.db) try { await ST.db.doc('devices/' + docId(id)).delete(); } catch (e) { console.warn(e); } }
+const blockHash = b => P.sha(JSON.stringify([b.i, b.t, b.node, b.action, b.device, b.result, b.data, b.prev]));
 async function addBlock(node, action, device, result, data) {
   const prev = ST.ledger[ST.ledger.length - 1];
-  const b = { i: ST.ledger.length, t: new Date().toISOString(), node, action, device, result, data, prev: prev ? prev.hash : '0'.repeat(64) };
-  b.hash = await blockHash(b);
-  ST.ledger.push(b); saveLocal(); renderLedger();
+  const b = { i: ST.ledger.length, t: new Date().toISOString(), node, action, device, result, data: data || {}, prev: prev ? prev.hash : '0'.repeat(64) };
+  b.hash = await blockHash(b); ST.ledger.push(b); saveLocal();
   if (ST.db) try { await ST.db.doc('ledger/b' + String(b.i).padStart(6, '0')).set(b); } catch (e) { console.warn(e); }
   return b;
 }
-const blockHash = b => P.sha(JSON.stringify([b.i, b.t, b.node, b.action, b.device, b.result, b.data, b.prev]));
-
 (window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(async db => {
-  if (!db) { $('dbline').textContent = 'Records are kept in this browser only.'; return; }
-  ST.db = db;
+  if (!db) return; ST.db = db;
   try {
     const [ds, ls] = await Promise.all([db.collection('devices').get(), db.collection('ledger').get()]);
-    const devs = {}; ds.docs.forEach(d => { const v = d.data(); devs[v.id] = { ...v }; });
+    const devs = {}; ds.docs.forEach(d => { const v = d.data(); if (v && v.id) devs[v.id] = { ...v }; });
     const led = ls.docs.map(d => ({ ...d.data() })).sort((a, b) => a.i - b.i);
-    if (led.length >= ST.ledger.length) { ST.devices = devs; ST.ledger = led; saveLocal(); }
-    $('dbline').textContent = 'Records are shared across your devices.';
-    refreshDevices(); renderLedger();
-  } catch (e) { $('dbline').textContent = 'Shared records unavailable; using this browser.'; }
-}).catch(() => { $('dbline').textContent = 'Records are kept in this browser only.'; });
+    if (led.length >= ST.ledger.length) { ST.devices = devs; ST.ledger = led; saveLocal(); if (cur && cur.name === 'home') replace('home'); }
+  } catch (e) { console.warn(e); }
+}).catch(() => {});
 
-/* ---------- ledger view ---------- */
-const short = h => h ? h.slice(0, 10) + '…' : '';
-const okRes = r => /^(VERIFIED|ENROLLED|UPDATED|AUTHORIZED|ISSUED|LOCKED)/.test(r);
-function renderLedger() {
-  const rows = ST.ledger.slice(-40).reverse();
-  $('ledBody').innerHTML = rows.length ? rows.map(b => `<tr><td class="mono">${b.i}</td><td>${esc(new Date(b.t).toLocaleString())}</td><td>${esc(b.node)}</td><td>${esc(b.action)}</td><td class="mono">${esc(b.device)}</td><td class="${okRes(b.result) ? 'r-ok' : 'r-bad'}">${esc(b.result)}</td><td class="mono">${esc(short(b.hash))}</td></tr>`).join('') : '<tr><td colspan="7" class="mut">No blocks yet. Enroll a device to start the chain.</td></tr>';
-}
-$('valBtn').addEventListener('click', async () => {
-  let ok = true, prev = '0'.repeat(64);
-  for (const b of ST.ledger) { if (b.prev !== prev || await blockHash(b) !== b.hash) { ok = false; $('chainOk').textContent = 'Broken at block ' + b.i; break; } prev = b.hash; }
-  if (ok) $('chainOk').textContent = `All ${ST.ledger.length} blocks link and hash correctly`;
-});
-$('cpBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(JSON.stringify({ devices: ST.devices, ledger: ST.ledger })); $('chainOk').textContent = 'Devices and ledger copied. Paste them into Import on another browser.'; }
-  catch { $('chainOk').textContent = 'Copy was blocked by the browser'; }
-});
-
-$('imBtn').addEventListener('click', () => { $('imBox').hidden = !$('imBox').hidden; });
-$('imGo').addEventListener('click', async () => {
-  try {
-    const j = JSON.parse($('imTxt').value); if (!j || typeof j !== 'object') throw 0;
-    const devs = j.devices || {}, led = Array.isArray(j.ledger) ? j.ledger : [];
-    for (const d of Object.values(devs)) if (d && d.id && d.serial && d.pl) await putDevice(d);
-    if (led.length > ST.ledger.length) { ST.ledger = led; saveLocal(); if (ST.db) for (const b of led) try { await ST.db.doc('ledger/b' + String(b.i).padStart(6, '0')).set(b); } catch {} }
-    renderLedger(); refreshDevices(); $('imMsg').textContent = `Merged ${Object.keys(devs).length} devices; ledger has ${ST.ledger.length} blocks.`; $('imTxt').value = '';
-  } catch { $('imMsg').textContent = 'That does not look like copied records.'; }
-});
-
-/* ---------- key drawing ---------- */
+/* ================= drawing helpers ================= */
 const COL = [[230, 60, 40], [40, 190, 80], [50, 90, 235]];
 function keyCanvas(key, kind, mask, other) {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const g = c.getContext('2d'), im = g.createImageData(32, 32);
   for (let i = 0; i < 1024; i++) {
     let rgb;
-    if (other) rgb = mask && !mask[i] ? [120, 120, 120] : key[i] !== other[i] ? [255, 79, 0] : [225, 228, 231];
-    else if (kind === 'serial') rgb = key[i] ? [20, 21, 23] : [236, 238, 240];
-    else rgb = COL[key[i]];
+    if (other) rgb = mask && !mask[i] ? [110, 110, 110] : key[i] !== other[i] ? [255, 79, 0] : [228, 230, 233];
+    else rgb = kind === 'serial' ? (key[i] ? [20, 21, 23] : [236, 238, 240]) : COL[key[i]];
     if (!other && mask && !mask[i]) rgb = kind === 'serial' ? [255, 0, 200] : [255, 255, 255];
     im.data.set([...rgb, 255], i * 4);
   }
   g.putImageData(im, 0, 0); return c;
 }
-function keysFig(el, items) {
-  el.innerHTML = '';
-  for (const [cv, cap] of items) { const f = document.createElement('figure'); f.append(cv); f.append(cap); el.append(f); }
+const filmCanvas = (work, size = 240) => { const c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(work, 32, 32, 320, 320, 0, 0, size, size); return c; };
+const thumbURL = work => { try { return filmCanvas(work, 96).toDataURL('image/jpeg', 0.75); } catch { return ''; } };
+function fig(cv, cap) { const f = document.createElement('figure'); f.append(cv); f.append(cap); return f; }
+const meter = (label, v, th, max) => `<div class="meter"><div class="lab"><span>${esc(label)}</span><span class="mono">${v.toFixed(3)} <span class="mut">/ ${th.toFixed(2)}</span></span></div><div class="bar"><div class="fill" style="width:${Math.min(100, v / max * 100)}%"></div><div class="th" style="left:${th / max * 100}%"></div></div></div>`;
+const refRGB = r => { const m = Math.max(...r); return `rgb(${r.map(v => Math.round(v / m * 255)).join(',')})`; };
+const devThumb = d => d.thumbVis ? `<img src="${esc(d.thumbVis)}" alt="">` : '<canvas width="48" height="48"></canvas>';
+function fillDevThumbs(root) { root.querySelectorAll('[data-dev]').forEach(el => { const c = el.querySelector('canvas'), d = ST.devices[el.dataset.dev]; if (c && d) { const k = keyCanvas(P.s2k(d.serial), 'serial'); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(k, 0, 0, 48, 48); } }); }
+
+/* ================= busy + toast ================= */
+const busyEl = h('<div class="busy"><div><div class="ring"></div><p></p><small></small></div></div>'); app.append(busyEl);
+const busy = { on(t, s) { busyEl.querySelector('p').textContent = t; busyEl.querySelector('small').textContent = s || ''; busyEl.classList.add('on'); return frame(); }, off() { busyEl.classList.remove('on'); } };
+const toastEl = h('<div class="toast"></div>'); app.append(toastEl);
+let toastT; const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2200); };
+
+/* ================= navigation ================= */
+const stack = []; let cur = null;
+function mount(name, params) { const el = SCREENS[name](params || {}); el.classList.add('scr'); el._name = name; return { name, params, el }; }
+function go(name, params) {
+  const n = mount(name, params), old = cur; n.el.style.transform = 'translateX(100%)'; app.append(n.el);
+  n.el.getBoundingClientRect(); n.el.style.transform = 'none';
+  if (old) { stack.push(old); old.el.style.transform = 'translateX(-28%)'; old.el.style.opacity = '.6'; setTimeout(() => old.el.remove(), 360); }
+  cur = n; n.el._mounted?.();
 }
-function meter(label, v, th, max) {
-  return `<div class="meter"><div class="lab"><span>${esc(label)}</span><span class="mono">${v.toFixed(3)} / limit ${th.toFixed(2)}</span></div><div class="bar"><div class="fill" style="width:${Math.min(100, v / max * 100)}%"></div><div class="th" style="left:${th / max * 100}%"></div></div></div>`;
+function back(to) {
+  let prev = stack.pop(); if (!prev) return;
+  if (to) while (prev && prev.name !== to && stack.length) prev = stack.pop();
+  const fresh = mount(prev.name, prev.params), old = cur;
+  fresh.el.style.transform = 'translateX(-28%)'; fresh.el.style.opacity = '.6'; app.insertBefore(fresh.el, old.el);
+  fresh.el.getBoundingClientRect(); fresh.el.style.transform = 'none'; fresh.el.style.opacity = '1';
+  old.el.style.transform = 'translateX(100%)'; setTimeout(() => old.el.remove(), 360);
+  cur = fresh; fresh.el._mounted?.();
+}
+function replace(name, params) { const n = mount(name, params); cur.el.replaceWith(n.el); cur = n; n.el._mounted?.(); }
+function home() { if (!stack.length) return; while (stack.length > 1) stack.pop(); back(); }
+function shell(title, opts = {}) {
+  const el = h(`<section><header>${opts.noBack ? '' : `<button class="ib" data-back aria-label="Back">${I.back}</button>`}<h1>${esc(title)}</h1>${opts.right || ''}</header><div class="body"></div><footer></footer></section>`);
+  el.querySelector('[data-back]')?.addEventListener('click', () => back());
+  return { el, body: el.querySelector('.body'), foot: el.querySelector('footer') };
 }
 
-/* ---------- photo slots ---------- */
-// sources(): [{label, make: () => workCanvas}] virtual options
-function Slot(host, title, sources, kind, opts = {}) {
-  const canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  host.innerHTML = `<div class="slot"><h3>${esc(title)}</h3><div class="row"><label class="btn">Take or choose photo<input type="file" accept="image/*" capture="environment"></label>${canLive ? '<button type="button" class="live">Live camera</button>' : ''}<select aria-label="Virtual sample"></select><button type="button" class="vb">Use virtual</button></div><div class="stage"><video playsinline muted></video><canvas class="view"></canvas><canvas class="ov"></canvas></div><div class="row ctl" hidden><button type="button" class="det">Find film again</button><button type="button" class="pri cap">Capture</button></div><div class="hint"></div></div>`;
-  const el = host.firstChild, q = s => el.querySelector(s), file = q('input'), sel = q('select'), vbtn = q('.vb'), liveBtn = q('.live');
-  const stage = q('.stage'), video = q('video'), cv = q('canvas.view'), ov = q('canvas.ov'), ctl = q('.ctl'), det = q('.det'), cap = q('.cap'), hint = q('.hint');
-  let img = null, quad = null, work = null, scale = 1, stream = null, timer = null, stable = 0, lastQ = null;
-  const fillSel = () => { const o = sources(); sel.innerHTML = o.map((s, i) => `<option value="${i}">${esc(s.label)}</option>`).join(''); };
-  fillSel();
-  const toCss = p => [p[0] / scale * cv.clientWidth / cv.width, p[1] / scale * cv.clientHeight / cv.height];
-  function drawOv() {
-    ov.width = cv.clientWidth * devicePixelRatio; ov.height = cv.clientHeight * devicePixelRatio;
-    const g = ov.getContext('2d'); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, ov.width, ov.height);
-    if (!quad) return;
-    const Q = quad.map(toCss);
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.rect(0, 0, cv.clientWidth, cv.clientHeight); g.moveTo(...Q[0]); for (const p of Q.slice(1)) g.lineTo(...p); g.closePath(); g.fill('evenodd');
-    g.strokeStyle = '#ff4f00'; g.lineWidth = 2; g.beginPath(); g.moveTo(...Q[0]); for (const p of Q.slice(1)) g.lineTo(...p); g.closePath(); g.stroke();
-    if (!stream) for (const p of Q) { g.beginPath(); g.arc(p[0], p[1], 11, 0, 7); g.fillStyle = 'rgba(255,79,0,.25)'; g.fill(); g.stroke(); }
-  }
-  function show(src, w, h) {
-    video.style.display = 'none'; cv.style.display = 'block';
-    scale = Math.max(1, Math.max(w, h) / 1000); cv.width = Math.round(w / scale); cv.height = Math.round(h / scale);
-    cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); stage.classList.add('on'); requestAnimationFrame(drawOv);
-  }
-  function detect() {
-    quad = P.detectQuad(img, kind);
-    if (!quad) { const [w, h] = [img.naturalWidth || img.width, img.naturalHeight || img.height], s = Math.min(w, h) * 0.4; quad = [[w / 2 - s, h / 2 - s], [w / 2 + s, h / 2 - s], [w / 2 + s, h / 2 + s], [w / 2 - s, h / 2 + s]]; hint.textContent = 'Could not find the film automatically. Drag the four orange corners onto the film corners.'; }
-    else hint.textContent = 'Film found. If a corner is off, drag it onto the film corner. Orientation does not matter.';
-    drawOv();
-  }
-  function useImage(im) { stopLive(); img = im; work = null; show(im, im.naturalWidth || im.width, im.naturalHeight || im.height); ctl.hidden = false; cap.hidden = true; det.hidden = false; detect(); }
-  file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const im = new Image(); im.onload = () => useImage(im); im.src = URL.createObjectURL(f); });
-  vbtn.addEventListener('click', () => { const o = sources()[+sel.value]; if (!o) return; const c = o.make(); if (!c) { hint.textContent = o.label; return; } stopLive(); work = c; img = null; quad = null; ctl.hidden = true; show(c, c.width, c.height); hint.textContent = 'Virtual capture: ' + o.label + '. Each click re-shoots with new position, exposure and noise.'; });
-  det.addEventListener('click', () => img && detect());
-  // corner dragging
-  let drag = null;
-  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width * scale, (e.clientY - r.top) * cv.height / r.height * scale]; };
-  stage.addEventListener('pointerdown', e => {
-    if (!quad || stream) return; const p = pos(e), r = cv.getBoundingClientRect(), tol = 30 * cv.width / r.width * scale;
-    let k = -1, bd = tol; quad.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; k = i; } });
-    drag = { k, p, q0: quad.map(c => c.slice()) }; stage.setPointerCapture(e.pointerId);
+/* ================= camera sheet ================= */
+const canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+function camera({ title, kind, virtuals = [], auto = false }) {
+  return new Promise(resolve => {
+    const el = h(`<div class="sheet"><div class="sh-top"><button class="ib" data-x aria-label="Close">${I.close}</button><b>${esc(title)}</b><span style="width:44px"></span></div>
+      <div class="sh-stage"><video playsinline muted></video><canvas class="view"></canvas><canvas class="ov"></canvas><div class="sh-empty">${I.cam}<div></div></div></div>
+      <div class="sh-hint"></div>
+      <div class="sh-bar"><label class="ib" aria-label="Take or choose a photo">${I.img}<input type="file" accept="image/*" capture="environment"></label><button class="shutter" aria-label="Capture" disabled></button><button class="ib" data-v aria-label="Virtual sample" ${virtuals.length ? '' : 'style="visibility:hidden"'}>${I.spark}</button></div>
+      <div class="sh-confirm" hidden><button class="btn" data-retake>Retake</button><button class="btn acc" data-use>Use photo</button></div></div>`);
+    app.append(el); el.getBoundingClientRect(); el.classList.add('on');
+    const q = s => el.querySelector(s), stage = q('.sh-stage'), video = q('video'), cv = q('canvas.view'), ov = q('canvas.ov'), empty = q('.sh-empty'), hint = q('.sh-hint');
+    const bar = q('.sh-bar'), conf = q('.sh-confirm'), shutter = q('.shutter'), file = q('input');
+    let stream = null, timer = null, img = null, quad = null, work = null, scale = 1, lastQ = null, stable = 0, vmenu = null;
+    const setHint = t => hint.textContent = t;
+    function close(val) { stopLive(); el.classList.remove('on'); setTimeout(() => el.remove(), 380); resolve(val); }
+    q('[data-x]').addEventListener('click', () => close(null));
+    function layoutOv(target) { const r = target.getBoundingClientRect(), s = stage.getBoundingClientRect(); ov.style.left = (r.left - s.left) + 'px'; ov.style.top = (r.top - s.top) + 'px'; ov.style.width = r.width + 'px'; ov.style.height = r.height + 'px'; ov.width = r.width * devicePixelRatio; ov.height = r.height * devicePixelRatio; return r; }
+    function drawQuad(Q, srcW, target, handles) {
+      const r = layoutOv(target), g = ov.getContext('2d'), k = r.width / srcW;
+      g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, r.width, r.height);
+      if (!Q) return; const P2 = Q.map(p => [p[0] * k, p[1] * k]);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.rect(0, 0, r.width, r.height); g.moveTo(...P2[0]); P2.slice(1).forEach(p => g.lineTo(...p)); g.closePath(); g.fill('evenodd');
+      g.strokeStyle = '#ff4f00'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P2[0]); P2.slice(1).forEach(p => g.lineTo(...p)); g.closePath(); g.stroke();
+      if (handles) P2.forEach(p => { g.beginPath(); g.arc(p[0], p[1], 13, 0, 7); g.fillStyle = 'rgba(255,79,0,.3)'; g.fill(); g.stroke(); });
+    }
+    const srcW = () => img ? (img.naturalWidth || img.width) : 0;
+    function showStill(src) {
+      empty.style.display = 'none'; video.style.display = 'none'; cv.style.display = 'block';
+      const w = src.naturalWidth || src.width, hh = src.naturalHeight || src.height; scale = Math.max(1, Math.max(w, hh) / 1200);
+      cv.width = Math.round(w / scale); cv.height = Math.round(hh / scale); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+      bar.hidden = true; conf.hidden = false;
+    }
+    const redraw = () => { if (img) drawQuad(quad, srcW(), cv, true); else if (work) drawQuad(null, 1, cv); };
+    function usePhoto(src, Q) {
+      stopLive(); img = src; work = null; showStill(src);
+      quad = Q || P.detectQuad(src, kind);
+      if (!quad) { const w = srcW(), hh = src.naturalHeight || src.height, s = Math.min(w, hh) * 0.4; quad = [[w / 2 - s, hh / 2 - s], [w / 2 + s, hh / 2 - s], [w / 2 + s, hh / 2 + s], [w / 2 - s, hh / 2 + s]]; setHint('Film not found automatically. Drag the four corners onto the film.'); }
+      else setHint('Film outlined. Drag a corner if it is off; orientation does not matter.');
+      requestAnimationFrame(redraw);
+    }
+    file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const im = new Image(); im.onload = () => usePhoto(im); im.src = URL.createObjectURL(f); });
+    q('[data-v]').addEventListener('click', () => {
+      if (vmenu) { vmenu.remove(); vmenu = null; return; }
+      vmenu = h(`<div class="vmenu"><small>Virtual sample</small>${virtuals.map((v, i) => `<button data-i="${i}">${esc(v.label)}</button>`).join('')}</div>`);
+      stage.append(vmenu);
+      vmenu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = virtuals[+b.dataset.i]; vmenu.remove(); vmenu = null; stopLive(); img = null; quad = null; work = v.make(); showStill(work); drawQuad(null, 1, cv); setHint('Virtual capture: ' + v.label); if (auto) setTimeout(() => close(work), 350); });
+    });
+    q('[data-retake]').addEventListener('click', () => { img = null; work = null; quad = null; conf.hidden = true; bar.hidden = false; cv.style.display = 'none'; ov.getContext('2d').clearRect(0, 0, ov.width, ov.height); startLive(); });
+    q('[data-use]').addEventListener('click', () => { if (work) return close(work); if (img && quad) close(Object.assign(P.warpToWork(img, quad), { __photo: true })); });
+    let drag = null;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width * scale, (e.clientY - r.top) * cv.height / r.height * scale]; };
+    stage.addEventListener('pointerdown', e => { if (!img || !quad || stream) return; const p = pos(e), r = cv.getBoundingClientRect(), tol = 34 * cv.width / r.width * scale; let k = -1, bd = tol; quad.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; k = i; } }); drag = { k, p, q0: quad.map(c => c.slice()) }; stage.setPointerCapture(e.pointerId); });
+    stage.addEventListener('pointermove', e => { if (!drag) return; const p = pos(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; quad = drag.q0.map((c, i) => drag.k < 0 || i === drag.k ? [c[0] + dx, c[1] + dy] : c.slice()); redraw(); });
+    const end = () => drag = null; stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    addEventListener('resize', redraw);
+    function stopLive() { clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; shutter.disabled = true; }
+    async function startLive() {
+      const noLive = () => { empty.style.display = 'block'; empty.querySelector('div').textContent = canLive ? 'Live camera is not available on this page. Tap the photo button to take or choose a picture.' : 'Tap the photo button to take or choose a picture.'; setHint(kind === 'uv' ? 'Under UV light, fill the frame with the film.' : 'Under visible light, fill the frame with the film.'); };
+      if (!canLive) return noLive();
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+      catch (e) { stream = null; return noLive(); }
+      video.srcObject = stream; await video.play().catch(() => {}); empty.style.display = 'none'; video.style.display = 'block'; shutter.disabled = false; lastQ = null; stable = 0;
+      setHint(auto ? 'Hold steady. It captures by itself once the outline settles.' : 'Frame the film and press the shutter.');
+      timer = setInterval(() => {
+        if (!video.videoWidth) return;
+        const Q = P.detectQuad(video, kind); drawQuad(Q, video.videoWidth, video, false);
+        if (Q) { const mv = lastQ ? Math.max(...Q.map((p, i) => Math.hypot(p[0] - lastQ[i][0], p[1] - lastQ[i][1]))) / video.videoWidth : 1; stable = mv < 0.012 ? stable + 1 : 0; lastQ = Q; if (auto && stable >= 3) snap(); }
+        else { stable = 0; lastQ = null; }
+      }, 280);
+    }
+    function snap() {
+      if (!stream || !video.videoWidth) return;
+      const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0);
+      const Q = lastQ; usePhoto(c, Q);
+      if (auto && Q) setTimeout(() => close(Object.assign(P.warpToWork(c, Q), { __photo: true })), 250);
+    }
+    shutter.addEventListener('click', snap);
+    startLive();
   });
-  stage.addEventListener('pointermove', e => {
-    if (!drag) return; const p = pos(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1];
-    quad = drag.q0.map((c, i) => drag.k < 0 || i === drag.k ? [c[0] + dx, c[1] + dy] : c.slice()); drawOv();
-  });
-  const end = () => drag = null; stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
-  addEventListener('resize', drawOv);
-  // live camera
-  function stopLive() { clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if (liveBtn) liveBtn.textContent = 'Live camera'; }
-  async function startLive() {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    } catch (e) { stream = null; hint.textContent = 'Live camera is not allowed on this page. Use "Take or choose photo", or open the GitHub Pages version for a live viewfinder.'; return; }
-    video.srcObject = stream; await video.play(); liveBtn.textContent = 'Stop camera';
-    work = null; img = null; quad = null; stage.classList.add('on'); video.style.display = 'block'; cv.style.display = 'none';
-    ctl.hidden = false; det.hidden = true; cap.hidden = false; stable = 0; lastQ = null;
-    hint.textContent = opts.auto && opts.auto() ? 'Hold the film in view. It is captured and checked automatically once the outline stops moving.' : 'Hold the film in view and press Capture.';
-    timer = setInterval(() => {
-      if (!video.videoWidth) return;
-      cv.width = video.videoWidth / (scale = Math.max(1, video.videoWidth / 1000)); cv.height = video.videoHeight / scale;
-      ov.style.width = video.clientWidth + 'px';
-      const Q = P.detectQuad(video, kind); quad = Q;
-      const g = ov; g.style.height = video.clientHeight + 'px';
-      // overlay uses video's displayed size
-      const cw = video.clientWidth, ch = video.clientHeight; ov.width = cw * devicePixelRatio; ov.height = ch * devicePixelRatio;
-      const c2 = ov.getContext('2d'); c2.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); c2.clearRect(0, 0, cw, ch);
-      if (Q) {
-        const k = cw / video.videoWidth; c2.strokeStyle = '#ff4f00'; c2.lineWidth = 3; c2.beginPath(); c2.moveTo(Q[0][0] * k, Q[0][1] * k); for (const p of Q.slice(1)) c2.lineTo(p[0] * k, p[1] * k); c2.closePath(); c2.stroke();
-        const mv = lastQ ? Math.max(...Q.map((p, i) => Math.hypot(p[0] - lastQ[i][0], p[1] - lastQ[i][1]))) / video.videoWidth : 1;
-        stable = mv < 0.012 ? stable + 1 : 0; lastQ = Q;
-        if (opts.auto && opts.auto() && stable >= 3) capture();
-      } else { stable = 0; lastQ = null; }
-    }, 300);
-  }
-  function capture() {
-    if (!stream || !video.videoWidth) return;
-    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0);
-    const Q = lastQ; stopLive(); img = c; work = null; show(c, c.width, c.height); ctl.hidden = false; cap.hidden = true; det.hidden = false;
-    if (Q) { quad = Q; drawOv(); hint.textContent = 'Captured. Drag a corner if the outline is off.'; } else detect();
-    if (opts.onCapture) opts.onCapture();
-  }
-  cap.addEventListener('click', capture);
-  if (liveBtn) liveBtn.addEventListener('click', () => stream ? (stopLive(), video.style.display = 'none') : startLive());
-  return {
-    get: () => work || (img && quad ? Object.assign(P.warpToWork(img, quad), { __photo: true }) : null),
-    has: () => !!(work || img),
-    isVirtual: () => !!work,
-    set: c => { stopLive(); work = c; img = null; quad = null; ctl.hidden = true; show(c, c.width, c.height); hint.textContent = 'Virtual capture.'; },
-    refresh: fillSel,
-    live: startLive,
-    clear: () => { stopLive(); work = null; img = null; quad = null; stage.classList.remove('on'); hint.textContent = ''; file.value = ''; },
-  };
 }
 
-/* ---------- virtual sources ---------- */
-const virtuals = () => Object.values(ST.devices).filter(d => d.seed != null);
+/* ================= virtual sample menus ================= */
 const rndSeed = () => (Math.random() * 1e6) | 0;
-const visSrc = () => [...virtuals().map(d => ({ label: d.id + ' (genuine)', make: () => P.renderVirtual(d.seed, 'vis', null, true) })), { label: 'Unregistered film (counterfeit)', make: () => P.renderVirtual(rndSeed(), 'vis', null, true) }];
-const uvSrc = () => [...virtuals().map(d => ({ label: d.id + ' current PL', make: () => P.renderVirtual(d.seed, 'uv', d.gen, true) })), { label: 'Unregistered film (counterfeit)', make: () => P.renderVirtual(rndSeed(), 'uv', 0, true) }];
+const vGenuineVis = d => d.seed != null ? [{ label: d.id + ' (genuine film)', make: () => P.renderVirtual(d.seed, 'vis', null, true) }] : [];
+const vFakeVis = () => [{ label: 'Look-alike film (counterfeit)', make: () => P.renderVirtual(rndSeed(), 'vis', null, true) }];
+const vCurUv = d => d.seed != null ? [{ label: d.id + ' current PL pattern', make: () => P.renderVirtual(d.seed, 'uv', d.gen, true) }] : [];
 
-/* ---------- 1. enroll + verify ---------- */
-let pendingSeed = null;
-const enVis = Slot($('enVis'), 'Visible-light photo', () => pendingSeed != null ? [{ label: 'New virtual film', make: () => P.renderVirtual(pendingSeed, 'vis', null, false) }] : [{ label: 'Click "Make a virtual film" first', make: () => null }], 'vis');
-const enUv = Slot($('enUv'), 'UV photo', () => pendingSeed != null ? [{ label: 'New virtual film', make: () => P.renderVirtual(pendingSeed, 'uv', 0, false) }] : [{ label: 'Click "Make a virtual film" first', make: () => null }], 'uv');
-$('enVirt').addEventListener('click', () => {
-  pendingSeed = rndSeed();
-  enVis.refresh(); enUv.refresh();
-  enVis.set(P.renderVirtual(pendingSeed, 'vis', null, false)); enUv.set(P.renderVirtual(pendingSeed, 'uv', 0, false));
-  let n = 1; while (ST.devices['PUF-' + String(n).padStart(3, '0')]) n++; $('enId').value = 'PUF-' + String(n).padStart(3, '0');
-});
-$('enBtn').addEventListener('click', async () => {
-  const id = $('enId').value.trim(), wv = enVis.get(), wu = enUv.get();
-  if (!id) return $('enBusy').textContent = 'Give the device an ID.';
-  if (!wv || !wu) return $('enBusy').textContent = 'Both photos are needed.';
-  if (ST.devices[id]) return $('enBusy').textContent = id + ' is already enrolled. Use a new ID.';
-  $('enBusy').textContent = 'Extracting keys…'; await frame();
-  const f = TH().f, s = P.enroll(wv, 'serial', f), p = P.enroll(wu, 'pl', f);
-  const usedSeed = enVis.isVirtual() && enUv.isVirtual() && pendingSeed != null ? pendingSeed : null;
-  const d = { id, seed: usedSeed, gen: 0, serial: P.k2s(s.key), smask: P.k2s(s.mask), pl: P.k2s(p.key), pmask: P.k2s(p.mask), pref: p.ref, hist: [{ gen: 0, t: new Date().toISOString(), sim: null }] };
-  await putDevice(d);
-  await addBlock('Manufacturer', 'ENROLL', id, 'ENROLLED', { serialHash: await P.sha(d.serial + d.smask), plHash: await P.sha(d.pl + d.pmask) });
-  $('enBusy').textContent = id + ' enrolled.'; pendingSeed = null; enVis.refresh(); enUv.refresh(); refreshDevices();
-});
-const veVis = Slot($('veVis'), 'Visible-light photo', visSrc, 'vis', { auto: () => $('veAuto').checked, onCapture: () => { if ($('veAuto').checked) doVerify(true); } });
-const veUv = Slot($('veUv'), 'UV photo (optional)', uvSrc, 'uv');
-$('veBtn').addEventListener('click', () => doVerify(false));
-let veBusy = false;
-async function doVerify(fromLive) {
-  if (veBusy) return; veBusy = true; try { await verifyOnce(fromLive); } finally { veBusy = false; }
-  if (fromLive && $('veAuto').checked) setTimeout(() => { if ($('veAuto').checked) veVis.live(); }, 2500);
-}
-async function verifyOnce(fromLive) {
-  const d = ST.devices[$('veDev').value], wv = veVis.get(), wu = fromLive ? null : veUv.get();
-  if (!d) return $('veBusy').textContent = 'Enroll a device first.';
-  if (!wv) return $('veBusy').textContent = 'A visible-light photo is needed.';
-  const th = TH(); $('veBusy').textContent = 'Aligning and reading the Serial Key…'; await frame();
-  const sKey = P.s2k(d.serial), sMask = P.s2k(d.smask), ms = P.match(wv, sKey, sMask, 'serial', null, { polish: wv.__photo });
-  let mp = null; const pKey = P.s2k(d.pl), pMask = P.s2k(d.pmask);
-  if (wu) { $('veBusy').textContent = 'Reading the PL Key…'; await frame(); mp = P.match(wu, pKey, pMask, 'pl', d.pref, { polish: wu.__photo }); }
-  $('veBusy').textContent = '';
-  const sOk = ms.hd <= th.s, pOk = !mp || mp.hd <= th.p, ok = sOk && pOk;
-  const verdict = !sOk ? 'REJECTED' : !pOk ? 'REJECTED' : 'VERIFIED';
-  const why = !sOk ? 'Serial Key does not match: this is not the enrolled film (counterfeit or substitute).' : !pOk ? 'Serial Key matches but the PL Key does not: authentic film whose process state differs from the ledger.' : mp ? 'Both keys match the latest ledger entries.' : 'Serial Key matches. Add a UV photo to also check process state.';
-  $('veOut').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}"><b>${verdict}</b><span>${esc(why)}</span></div>${meter('Serial Key HD', ms.hd, th.s, 0.6)}${mp ? meter('PL Key HD', mp.hd, th.p, 0.8) : ''}<div class="keys" id="veKeys"></div><p class="mut" style="font-size:13px">Alignment found: shift ${ms.t.dx.toFixed(1)}, ${ms.t.dy.toFixed(1)} px, rotation ${ms.t.r.toFixed(1)}°. Grey cells are excluded by the threshold filter; orange cells differ.</p>`;
-  const it = [[keyCanvas(sKey, 'serial', sMask), 'Enrolled Serial'], [keyCanvas(ms.key, 'serial'), 'Measured Serial'], [keyCanvas(ms.key, 'serial', sMask, sKey), 'Serial mismatch']];
-  if (mp) it.push([keyCanvas(pKey, 'pl', pMask), 'Enrolled PL'], [keyCanvas(mp.key, 'pl'), 'Measured PL'], [keyCanvas(mp.key, 'pl', pMask, pKey), 'PL mismatch']);
-  keysFig($('veKeys'), it);
-  await addBlock('Verifier', 'VERIFY', d.id, verdict + (sOk ? (mp && !pOk ? ' (process)' : '') : ' (identity)'), { serialHD: +ms.hd.toFixed(4), plHD: mp ? +mp.hd.toFixed(4) : null });
-}
+/* ================= key verification core ================= */
+function checkSerial(d, work) { const k = P.s2k(d.serial), m = P.s2k(d.smask), r = P.match(work, k, m, 'serial', null, { polish: work.__photo }); return { ...r, ref: k, mask: m, ok: r.hd <= ST.th.s }; }
+function checkPL(d, work) { const k = P.s2k(d.pl), m = P.s2k(d.pmask), r = P.match(work, k, m, 'pl', d.pref, { polish: work.__photo }); return { ...r, ref: k, mask: m, ok: r.hd <= ST.th.p }; }
 
-/* ---------- 2. serial-gated renewal ---------- */
-let gate = null;
-const rnVis = Slot($('rnVis'), 'Visible-light photo', visSrc, 'vis');
-const rnUv = Slot($('rnUv'), 'UV photo after reset and selective exchange', () => { const d = ST.devices[$('rnDev').value]; return d && d.seed != null ? [{ label: d.id + ' after re-spray', make: () => P.renderVirtual(d.seed, 'uv', d.gen + 1, false) }, { label: d.id + ' without re-spray (old pattern)', make: () => P.renderVirtual(d.seed, 'uv', d.gen, false) }] : [{ label: 'Take a UV photo of the re-sprayed film', make: () => null }]; }, 'uv');
-function lockStep2(on) { $('rnStep2').classList.toggle('lock', !on); }
-function renderHist() {
-  const d = ST.devices[$('rnDev').value]; if (!d) { $('rnHist').textContent = 'No device selected.'; return; }
-  $('rnHist').innerHTML = `<table><thead><tr><th>Gen</th><th>Registered</th><th>Similarity to previous PL Key</th></tr></thead><tbody>${(d.hist || []).map(h => `<tr><td class="mono">${h.gen}</td><td>${esc(new Date(h.t).toLocaleString())}</td><td class="mono">${h.sim == null ? 'enrollment' : h.sim.toFixed(3)}</td></tr>`).join('')}</tbody></table><p style="margin:8px 0 0">Independent ternary keys share about 0.33 to 0.35 of their domains by chance.</p>`;
-}
-$('rnDev').addEventListener('change', () => { gate = null; lockStep2(false); rnUv.refresh(); renderHist(); $('rnOut').innerHTML = '<div class="verdict wait"><b>Waiting for Step 1</b></div>'; });
-$('rnChk').addEventListener('click', async () => {
-  const d = ST.devices[$('rnDev').value], wv = rnVis.get();
-  if (!d) return $('rnBusy1').textContent = 'Enroll a device first.';
-  if (!wv) return $('rnBusy1').textContent = 'A visible-light photo is needed.';
-  $('rnBusy1').textContent = 'Aligning and reading the Serial Key…'; await frame();
-  const th = TH(), sKey = P.s2k(d.serial), sMask = P.s2k(d.smask), ms = P.match(wv, sKey, sMask, 'serial', null, { polish: wv.__photo });
-  $('rnBusy1').textContent = '';
-  if (ms.hd <= th.s) {
-    gate = { id: d.id, hd: ms.hd }; lockStep2(true); rnUv.refresh();
-    $('rnOut').innerHTML = `<div class="verdict ok"><b>Identity confirmed</b><span>Same physical film. Reset the PL Key and re-spray, then register the new key in Step 2.</span></div>${meter('Serial Key HD', ms.hd, th.s, 0.6)}`;
-  } else {
-    gate = null; lockStep2(false);
-    $('rnOut').innerHTML = `<div class="verdict bad"><b>Update denied</b><span>The Serial Key does not match ${esc(d.id)}. A substitute film cannot take over this device's record.</span></div>${meter('Serial Key HD', ms.hd, th.s, 0.6)}`;
-    await addBlock('Renewal node', 'PL_UPDATE', d.id, 'DENIED (identity)', { serialHD: +ms.hd.toFixed(4) });
+/* ================= screens ================= */
+const SCREENS = {};
+
+SCREENS.home = () => {
+  const n = devList().length, s = shell('', { noBack: true, right: `<button class="ib" data-led aria-label="Ledger">${I.ledger}</button><button class="ib" data-set aria-label="Settings">${I.gear}</button>` });
+  const tiles = [
+    { k: 'enroll', ic: I.key, t: 'Key enrollment', d: 'Register a film\'s Serial and PL Keys', first: true },
+    { k: 'verify', ic: I.shield, t: 'Test verification', d: 'Check a film against its keys' },
+    { k: 'chain', ic: I.route, t: 'Supply-chain run', d: 'Verify and re-key at each node' },
+    { k: 'renew', ic: I.renew, t: 'Renewal', d: 'Issue a new PL Key after Serial check' },
+  ];
+  s.body.innerHTML = `<div class="home-top"><h1>PUF Verifier</h1><p>${n ? `${n} key${n > 1 ? 's' : ''} enrolled. ${ST.ledger.length} ledger blocks.` : 'Start by enrolling the keys of a film.'}</p></div>
+    <div class="tiles">${tiles.map((t, i) => `<button class="tile ${t.first ? 'first' : ''}" data-go="${t.k}" ${!t.first && !n ? 'disabled' : ''}><span class="ic">${t.ic}</span>${!t.first && !n ? `<span class="lock">${I.lock}</span>` : ''}<span><span class="n">0${i + 1}</span><b>${t.t}</b><small>${!t.first && !n ? 'Enroll a key first' : t.d}</small></span></button>`).join('')}</div>
+    ${n ? `<div class="lbl">Enrolled keys</div>${devList().map(d => `<button class="dev" data-dev="${esc(d.id)}">${devThumb(d)}<span><b>${esc(d.id)}</b><small>PL generation ${d.gen || 0}${d.seed != null ? ', virtual film' : ''}</small></span></button>`).join('')}` : ''}`;
+  s.body.addEventListener('click', e => { const t = e.target.closest('[data-go]'); if (t && !t.disabled) go(t.dataset.go); const d = e.target.closest('[data-dev]'); if (d) go('device', { id: d.dataset.dev }); });
+  s.el.querySelector('[data-led]').addEventListener('click', () => go('ledger'));
+  s.el.querySelector('[data-set]').addEventListener('click', () => go('settings'));
+  fillDevThumbs(s.body);
+  return s.el;
+};
+
+/* ---------- 1. enrollment wizard ---------- */
+SCREENS.enroll = () => {
+  const s = shell('Key enrollment'), st = { step: 0, seed: null, ser: null, pl: null, wv: null, wu: null };
+  const nextId = () => { let i = 1; while (ST.devices['PUF-' + String(i).padStart(3, '0')]) i++; return 'PUF-' + String(i).padStart(3, '0'); };
+  function render() {
+    const steps = `<div class="steps">${[0, 1, 2].map(i => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('')}</div>`;
+    s.foot.innerHTML = '';
+    if (st.step === 0 || st.step === 1) {
+      const isS = st.step === 0, res = isS ? st.ser : st.pl;
+      if (!res) {
+        s.body.innerHTML = `${steps}<div class="hero fade"><div class="big">${isS ? I.sun : I.uv}</div><h2>${isS ? 'Serial Key' : 'PL Key'}</h2><p>${isS ? 'Photograph the film under visible light. The random silica cluster network becomes a 1,024-bit binary key.' : 'Photograph the same film under UV light. The R, G and B emission domains become a 1,024-trit ternary key.'}</p></div>
+          ${isS ? `<button class="btn" data-virt style="width:100%;margin-top:12px">${I.spark} No sample? Make a virtual film</button>` : ''}`;
+        s.foot.innerHTML = `<button class="btn pri" data-cap>${I.cam} Capture ${isS ? 'under visible light' : 'under UV'}</button>`;
+        s.foot.querySelector('[data-cap]').addEventListener('click', () => capture(isS));
+        s.body.querySelector('[data-virt]')?.addEventListener('click', () => { st.seed = rndSeed(); toast('Virtual film ready. Pick it from the sparkle button in the camera.'); capture(true); });
+      } else {
+        const ones = res.key.reduce((a, b) => a + b, 0), excl = res.mask.length - res.mask.reduce((a, b) => a + b, 0);
+        const frac = [0, 1, 2].map(c => res.key.filter(v => v === c).length / 1024);
+        s.body.innerHTML = `${steps}<div class="fade"><div class="lbl" style="margin-top:0">${isS ? 'Serial Key extracted' : 'PL Key extracted'}</div><div class="kgrid" data-k></div>
+          <div class="stats">${isS ? `<div><small>Key length</small><b>1,024 bits</b></div><div><small>Fraction of 1s</small><b>${(ones / 1024).toFixed(3)}</b></div>` : `<div><small>Key length</small><b>1,024 trits</b></div><div><small>R / G / B</small><b style="font-size:15px">${frac.map(f => f.toFixed(2)).join(' / ')}</b></div>`}
+          <div><small>Threshold filter</small><b>${excl} excluded</b></div><div><small>Used for authentication</small><b>${1024 - excl}</b></div></div>
+          ${isS ? '' : `<p class="mut" style="font-size:13px;margin:12px 0 0">Calibrated emission colours: ${res.ref.map((r, i) => `<span class="sw" style="background:${refRGB(r)}"></span>${'RGB'[i]}`).join(' ')}</p>`}
+          <p class="mut" style="font-size:13px;margin:8px 0 0">The ${Math.round(ST.th.f * 100)}% of domains with the smallest decision margin are excluded (${isS ? 'magenta' : 'white'}), as unstable domains cause most bit flips.</p></div>`;
+        const k = s.body.querySelector('[data-k]'); k.append(fig(filmCanvas(isS ? st.wv : st.wu), 'Aligned film'), fig(keyCanvas(res.key, isS ? 'serial' : 'pl'), 'Raw key'), fig(keyCanvas(res.key, isS ? 'serial' : 'pl', res.mask), 'After TF'));
+        s.foot.innerHTML = `<div class="row2"><button class="btn" data-re>Retake</button><button class="btn pri" data-next>Next</button></div>`;
+        s.foot.querySelector('[data-re]').addEventListener('click', () => { if (isS) st.ser = null; else st.pl = null; render(); });
+        s.foot.querySelector('[data-next]').addEventListener('click', () => { st.step++; render(); });
+      }
+    } else if (st.step === 2) {
+      s.body.innerHTML = `${steps}<div class="fade"><div class="lbl" style="margin-top:0">Name this key</div><input class="field mono" id="enName" value="${esc(nextId())}" maxlength="40" autocomplete="off"><div class="lbl">Summary</div><div class="kgrid" data-k></div></div>`;
+      const k = s.body.querySelector('[data-k]'); k.append(fig(filmCanvas(st.wv), 'Visible'), fig(keyCanvas(st.ser.key, 'serial', st.ser.mask), 'Serial Key'), fig(keyCanvas(st.pl.key, 'pl', st.pl.mask), 'PL Key'));
+      s.foot.innerHTML = `<button class="btn pri" data-save>Save key</button>`;
+      s.foot.querySelector('[data-save]').addEventListener('click', save);
+    } else {
+      s.body.innerHTML = `<div class="fade" style="text-align:center"><div class="done-mark">${I.check}</div><h2 style="margin:0 0 6px;font-size:24px">${esc(st.id)} enrolled</h2><p class="mut" style="margin:0">Serial Key and PL Key hashes were written to the ledger.</p></div>`;
+      s.foot.innerHTML = `<button class="btn pri" data-home>Back to home</button>`;
+      s.foot.querySelector('[data-home]').addEventListener('click', () => back());
+    }
   }
-});
-$('rnReg').addEventListener('click', async () => {
-  const d = ST.devices[$('rnDev').value], wu = rnUv.get();
-  if (!d || !gate || gate.id !== d.id) return $('rnBusy2').textContent = 'Confirm identity in Step 1 first.';
-  if (!wu) return $('rnBusy2').textContent = 'A UV photo of the re-sprayed film is needed.';
-  $('rnBusy2').textContent = 'Extracting the new PL Key and comparing with the old one…'; await frame();
-  const th = TH(), oldK = P.s2k(d.pl), oldM = P.s2k(d.pmask), m = P.match(wu, oldK, oldM, 'pl', d.pref, { polish: wu.__photo }), sim = 1 - m.hd;
-  const nk = P.enroll(wu, 'pl', th.f);
-  $('rnBusy2').textContent = '';
-  if (sim > th.r) {
-    $('rnOut').innerHTML = `<div class="verdict bad"><b>Not renewed</b><span>The new pattern still matches the old PL Key (similarity ${sim.toFixed(3)}). Reset and re-spray before registering.</span></div>`;
-    await addBlock('Renewal node', 'PL_UPDATE', d.id, 'DENIED (not renewed)', { serialHD: +gate.hd.toFixed(4), similarity: +sim.toFixed(4) });
-    return;
+  async function capture(isS) {
+    const virt = st.seed != null ? [{ label: 'Virtual film (new)', make: () => P.renderVirtual(st.seed, isS ? 'vis' : 'uv', isS ? null : 0, false) }] : [{ label: 'Make a new virtual film', make: () => { st.seed = rndSeed(); return P.renderVirtual(st.seed, isS ? 'vis' : 'uv', isS ? null : 0, false); } }];
+    const w = await camera({ title: isS ? 'Serial Key: visible light' : 'PL Key: UV light', kind: isS ? 'vis' : 'uv', virtuals: virt });
+    if (!w) return;
+    await busy.on(isS ? 'Extracting Serial Key' : 'Extracting PL Key', 'Diagonal comparison, then threshold filtering');
+    await pause(350);
+    const r = P.enroll(w, isS ? 'serial' : 'pl', ST.th.f); busy.off();
+    if (isS) { st.wv = w; st.ser = r; st.virtV = !w.__photo; } else { st.wu = w; st.pl = r; st.virtU = !w.__photo; }
+    render();
   }
-  const before = d.pl;
-  d.pl = P.k2s(nk.key); d.pmask = P.k2s(nk.mask); d.pref = nk.ref; d.gen = (d.gen || 0) + 1;
-  d.hist = [...(d.hist || []), { gen: d.gen, t: new Date().toISOString(), sim: +sim.toFixed(4) }].slice(-12);
-  await putDevice(d);
-  await addBlock('Renewal node', 'PL_UPDATE', d.id, 'UPDATED', { serialHD: +gate.hd.toFixed(4), similarity: +sim.toFixed(4), plHash: await P.sha(d.pl + d.pmask) });
-  $('rnOut').innerHTML = `<div class="verdict ok"><b>New PL Key registered</b><span>Generation ${d.gen}. Similarity to the previous key ${sim.toFixed(3)}; the Serial Key is unchanged.</span></div><div class="keys" id="rnKeys"></div>`;
-  keysFig($('rnKeys'), [[keyCanvas(P.s2k(before), 'pl'), 'Previous PL'], [keyCanvas(nk.key, 'pl', nk.mask), 'New PL'], [keyCanvas(P.s2k(d.serial), 'serial', P.s2k(d.smask)), 'Serial (kept)']]);
-  gate = null; lockStep2(false); rnUv.refresh(); renderHist();
-});
+  async function save() {
+    const id = s.body.querySelector('#enName').value.trim();
+    if (!id) return toast('Give the key a name.');
+    if (ST.devices[id]) return toast(id + ' already exists. Choose another name.');
+    await busy.on('Writing to ledger');
+    const d = { id, created: new Date().toISOString(), seed: st.virtV && st.virtU ? st.seed : null, gen: 0, serial: P.k2s(st.ser.key), smask: P.k2s(st.ser.mask), pl: P.k2s(st.pl.key), pmask: P.k2s(st.pl.mask), pref: st.pl.ref, thumbVis: thumbURL(st.wv), thumbUv: thumbURL(st.wu), hist: [{ gen: 0, t: new Date().toISOString(), sim: null, node: 'Manufacturer' }] };
+    await putDevice(d);
+    await addBlock('Manufacturer', 'ENROLL', id, 'ENROLLED', { serialHash: await P.sha(d.serial + d.smask), plHash: await P.sha(d.pl + d.pmask) });
+    busy.off(); st.id = id; st.step = 3; render();
+  }
+  render(); return s.el;
+};
 
-function refreshDevices() {
-  const ids = Object.keys(ST.devices);
-  for (const s of ['veDev', 'rnDev']) { const v = $(s).value; $(s).innerHTML = ids.length ? ids.map(i => `<option>${esc(i)}</option>`).join('') : '<option value="">No devices enrolled</option>'; if (ids.includes(v)) $(s).value = v; }
-  veVis.refresh(); veUv.refresh(); rnVis.refresh(); rnUv.refresh(); renderHist();
+/* ---------- device picker ---------- */
+function picker(sel, onPick) {
+  return `<div class="lbl" style="margin-top:0">Device</div>${devList().map(d => `<button class="dev ${d.id === sel ? 'sel' : ''}" data-dev="${esc(d.id)}" data-pick>${devThumb(d)}<span><b>${esc(d.id)}</b><small>PL generation ${d.gen || 0}${d.seed != null ? ', virtual film' : ''}</small></span></button>`).join('')}`;
 }
+
+/* ---------- 2. test verification ---------- */
+SCREENS.verify = (p) => {
+  const s = shell('Test verification'), st = { id: p.id || devList()[0]?.id, pl: p.pl ?? true, auto: p.auto ?? true };
+  function render() {
+    s.body.innerHTML = `<p class="lead">Scan the film that claims to be this device. The app aligns the photo, reads the keys and compares them with the ledger.</p>${picker(st.id)}
+      <label class="toggle"><span>Also check PL Key (UV)</span><input type="checkbox" data-pl ${st.pl ? 'checked' : ''}></label>
+      ${canLive ? `<label class="toggle"><span>Capture automatically in live view</span><input type="checkbox" data-auto ${st.auto ? 'checked' : ''}></label>` : ''}`;
+    fillDevThumbs(s.body);
+    s.body.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { st.id = b.dataset.dev; render(); }));
+    s.body.querySelector('[data-pl]').addEventListener('change', e => st.pl = e.target.checked);
+    s.body.querySelector('[data-auto]')?.addEventListener('change', e => st.auto = e.target.checked);
+  }
+  s.foot.innerHTML = `<button class="btn pri" data-scan>${I.cam} Scan film</button>`;
+  s.foot.querySelector('[data-scan]').addEventListener('click', () => runVerify(st));
+  render(); return s.el;
+};
+async function runVerify(st) {
+  const d = ST.devices[st.id]; if (!d) return;
+  const wv = await camera({ title: 'Visible light', kind: 'vis', auto: st.auto, virtuals: [...vGenuineVis(d), ...vFakeVis()] }); if (!wv) return;
+  await busy.on('Aligning film', 'Perspective, orientation and corner fit'); await pause(200);
+  const rs = checkSerial(d, wv); busy.off();
+  let wu = null, rp = null;
+  if (st.pl && rs.ok) {
+    toast(`Serial Key matched (HD ${rs.hd.toFixed(3)}). Now the UV scan.`); await pause(300);
+    wu = await camera({ title: 'UV light', kind: 'uv', auto: st.auto, virtuals: [...vCurUv(d), { label: 'Re-sprayed off-ledger pattern', make: () => P.renderVirtual(d.seed ?? rndSeed(), 'uv', (d.gen || 0) + 7, true) }] });
+    if (wu) { await busy.on('Reading PL Key', 'Comparing with the latest ledger entry'); rp = checkPL(d, wu); busy.off(); }
+  }
+  const verdict = !rs.ok ? 'REJECTED' : rp && !rp.ok ? 'REJECTED' : 'VERIFIED';
+  const why = !rs.ok ? 'Serial Key does not match. This is not the enrolled film.' : rp && !rp.ok ? 'Authentic film, but the PL Key differs from the ledger: process state not authorized.' : rp ? 'Same physical film, and the process state matches the ledger.' : 'Same physical film.';
+  await addBlock('Verifier', 'VERIFY', d.id, verdict + (!rs.ok ? ' (identity)' : rp && !rp.ok ? ' (process)' : ''), { serialHD: +rs.hd.toFixed(4), plHD: rp ? +rp.hd.toFixed(4) : null });
+  go('result', { st, d: d.id, verdict, why, rs, rp, wv, wu });
+}
+SCREENS.result = (p) => {
+  const s = shell('Result'), ok = p.verdict === 'VERIFIED';
+  s.body.innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? I.check : I.x}<b>${p.verdict}</b><span>${esc(p.why)}</span></div>
+    <div class="card"><div class="mono" style="font-size:13px;color:var(--mut)">Claimed: ${esc(p.d)}</div>${meter('Serial Key HD', p.rs.hd, ST.th.s, 0.6)}${p.rp ? meter('PL Key HD', p.rp.hd, ST.th.p, 0.8) : p.st.pl && !p.rs.ok ? '<p class="mut" style="font-size:13px;margin:4px 0 0">PL Key not evaluated: identity failed first.</p>' : ''}</div>
+    <div class="lbl">Serial Key: enrolled, measured, mismatch</div><div class="kgrid" data-s></div>
+    ${p.rp ? '<div class="lbl">PL Key: enrolled, measured, mismatch</div><div class="kgrid" data-p></div>' : ''}
+    <p class="mut" style="font-size:12.5px;margin:10px 0 0">Orange: differing domains. Grey: excluded by the threshold filter.</p>`;
+  s.body.querySelector('[data-s]').append(fig(keyCanvas(p.rs.ref, 'serial', p.rs.mask), 'Enrolled'), fig(keyCanvas(p.rs.key, 'serial'), 'Measured'), fig(keyCanvas(p.rs.key, 'serial', p.rs.mask, p.rs.ref), 'Mismatch'));
+  if (p.rp) s.body.querySelector('[data-p]').append(fig(keyCanvas(p.rp.ref, 'pl', p.rp.mask), 'Enrolled'), fig(keyCanvas(p.rp.key, 'pl'), 'Measured'), fig(keyCanvas(p.rp.key, 'pl', p.rp.mask, p.rp.ref), 'Mismatch'));
+  s.foot.innerHTML = `<div class="row2"><button class="btn" data-home>Home</button><button class="btn pri" data-again>Scan again</button></div>`;
+  s.foot.querySelector('[data-home]').addEventListener('click', home);
+  s.foot.querySelector('[data-again]').addEventListener('click', () => { back(); setTimeout(() => runVerify(p.st), 380); });
+  return s.el;
+};
 
 /* ---------- 3. supply-chain run ---------- */
 const NODES = ['Manufacturer', 'Packaging', 'Distributor', 'Customer'];
-let run = 0;
-function drawTrack(cur, states) {
-  $('track').innerHTML = NODES.map((n, i) => `<div class="node ${i === cur ? 'cur' : ''} ${states[i] ? states[i][0] : ''}"><b>${n}</b><div class="st">${esc(states[i] ? states[i][1] : 'waiting')}</div></div>`).join('');
-  $('rail').style.width = (cur < 0 ? 0 : (cur + 0.5) / NODES.length * 100) + '%';
-}
-function paint(id, c) { const g = $(id).getContext('2d'); g.drawImage(c, 0, 0, 384, 384); }
-function logEv(node, txt, res, ok) {
-  const li = document.createElement('li'); if (ok != null) li.className = ok ? 'ok' : 'bad';
-  li.innerHTML = `<span class="n">${esc(node)}</span><span>${esc(txt)}${res ? ' <b>' + esc(res) + '</b>' : ''}</span>`;
-  $('cLog').prepend(li);
-}
-async function chainRun() {
-  const my = ++run, pace = +$('pace').value, sc = $('scn').value, th = TH();
-  const wait = ms => pause(ms * pace).then(() => { if (my !== run) throw 0; });
-  $('play').disabled = true; $('stop').disabled = false;
-  $('cLog').innerHTML = ''; $('cVerdict').innerHTML = ''; $('cKeys').innerHTML = '';
-  const states = []; const L = []; // local demo chain
-  const chainAdd = async (node, action, result, data) => { const prev = L[L.length - 1]; const b = { i: L.length, t: new Date().toISOString(), node, action, device: 'DEMO', result, data, prev: prev ? prev.hash : '0'.repeat(64) }; b.hash = await blockHash(b); L.push(b); return b; };
-  try {
-    let seed = rndSeed(); const fake = rndSeed(); let gen = 0;
-    drawTrack(0, states);
-    logEv('Manufacturer', 'Spin-coat M-SCP film: random silica cluster network forms.');
-    paint('cVis', P.renderVirtual(seed, 'vis', null, false)); paint('cUv', P.renderVirtual(seed, 'uv', { reset: 1 }, false)); await wait(900);
-    logEv('Manufacturer', 'Spray-assisted selective halide exchange encodes the first PL Key.');
-    let uv = P.renderVirtual(seed, 'uv', gen, false); paint('cUv', uv); await wait(700);
-    const S0 = P.enroll(P.renderVirtual(seed, 'vis', null, false), 'serial', th.f); let PL = P.enroll(uv, 'pl', th.f);
-    keysFig($('cKeys'), [[keyCanvas(S0.key, 'serial', S0.mask), 'Serial Key'], [keyCanvas(PL.key, 'pl', PL.mask), 'PL Key gen 0'], [document.createElement('canvas'), '']]);
-    let b = await chainAdd('Manufacturer', 'ENROLL', 'ENROLLED', {}); logEv('Manufacturer', `Identity track: Serial Key hash ${short(b.hash)}. Process track: PL Key gen 0.`, 'ENROLLED', true);
-    states[0] = ['ok', 'enrolled, PL gen 0 issued']; drawTrack(0, states); await wait(1100);
-    let lastOk = 'Manufacturer';
-    for (let n = 1; n < NODES.length; n++) {
-      const node = NODES[n];
-      drawTrack(n, states); logEv(node, 'Shipment in transit…'); await wait(700);
-      if (sc === 'sub' && n === 2) { seed = fake; logEv('Transit', 'Attack: authentic package swapped for a look-alike film.', null, false); }
-      if (sc === 'viol' && n === 2) { gen += 1; logEv('Transit', 'Attack: unauthorized site resets and re-sprays the film to hide an off-route process step.', null, false); }
-      const v = P.renderVirtual(seed, 'vis', null, true), u = P.renderVirtual(seed, 'uv', gen, true);
-      paint('cVis', v); paint('cUv', u);
-      logEv(node, 'Arrival scan: visible and UV photos taken, aligning to ledger keys…'); await frame();
-      const ms = P.match(v, S0.key, S0.mask, 'serial'); await frame();
-      const mp = P.match(u, PL.key, PL.mask, 'pl', PL.ref);
-      keysFig($('cKeys'), [[keyCanvas(ms.key, 'serial', S0.mask, S0.key), `Serial HD ${ms.hd.toFixed(3)}`], [keyCanvas(mp.key, 'pl', PL.mask, PL.key), `PL HD ${mp.hd.toFixed(3)}`], [keyCanvas(mp.key, 'pl'), 'Measured PL']]);
-      if (ms.hd > th.s) {
-        await chainAdd(node, 'VERIFY', 'COUNTERFEIT', { serialHD: ms.hd });
-        logEv(node, `Serial Key HD ${ms.hd.toFixed(3)} exceeds ${th.s}. PL Key not evaluated.`, 'COUNTERFEIT', false);
-        states[n] = ['bad', 'counterfeit detected']; drawTrack(n, states);
-        $('cVerdict').innerHTML = `<div class="verdict bad"><b>Counterfeit</b><span>Case 1. The film at ${node} is not the enrolled device. Shipment quarantined.</span></div>`; break;
-      }
-      if (mp.hd > th.p) {
-        await chainAdd(node, 'VERIFY', 'PROCESS VIOLATION', { serialHD: ms.hd, plHD: mp.hd });
-        logEv(node, `Serial Key matches (HD ${ms.hd.toFixed(3)}) but PL Key HD ${mp.hd.toFixed(3)} exceeds ${th.p}.`, 'PROCESS VIOLATION', false);
-        states[n] = ['bad', 'process violation']; drawTrack(n, states);
-        $('cVerdict').innerHTML = `<div class="verdict bad"><b>Process violation</b><span>Case 2. Authentic device, but its process state is not the one the ledger authorized. The deviation is localized between ${lastOk} (last verified) and ${node}.</span></div>`; break;
-      }
-      await chainAdd(node, 'VERIFY', 'VERIFIED', { serialHD: ms.hd, plHD: mp.hd });
-      logEv(node, `Serial HD ${ms.hd.toFixed(3)}, PL HD ${mp.hd.toFixed(3)}.`, 'VERIFIED', true);
-      states[n] = ['ok', 'verified']; drawTrack(n, states); await wait(1000);
-      if (n === NODES.length - 1) {
-        $('cVerdict').innerHTML = `<div class="verdict ok"><b>Authentic</b><span>Case 3. Same physical device at every node, and every process step matches the ledger.</span></div>`; break;
-      }
-      logEv(node, 'Full-area Br reset: film locked in one colour, cannot pass as a finished product.');
-      paint('cUv', P.renderVirtual(seed, 'uv', { reset: 1 }, false)); await chainAdd(node, 'RESET', 'LOCKED', {}); await wait(800);
-      logEv(node, 'Processing: intermediate steps flagged by uniform colour changes.');
-      paint('cUv', P.renderVirtual(seed, 'uv', { reset: 0 }, false)); await wait(600);
-      paint('cUv', P.renderVirtual(seed, 'uv', { reset: 1 }, false)); await wait(500);
-      gen += 1; const nu = P.renderVirtual(seed, 'uv', gen, false); paint('cUv', nu);
-      const old = PL; PL = P.enroll(nu, 'pl', th.f); const sim = 1 - P.hd(PL.key, old.key, old.mask);
-      b = await chainAdd(node, 'ISSUE', 'ISSUED', { gen, sim });
-      logEv(node, `Selective exchange issues PL Key gen ${gen}; similarity to previous ${sim.toFixed(3)}. Registered ${short(b.hash)}.`, 'ISSUED', true);
-      states[n] = ['ok', `verified, PL gen ${gen} issued`]; drawTrack(n, states); lastOk = node; await wait(1000);
+const RUNS = {};
+SCREENS.chain = (p) => {
+  const s = shell('Supply-chain run'); let id = p.id || devList()[0]?.id, playing = false;
+  const run = () => RUNS[id] || (RUNS[id] = { node: 1, phase: 'arrive', states: ['ok'], notes: ['enrolled, PL gen ' + (ST.devices[id]?.gen || 0)], lastOk: 'Manufacturer', over: null, log: [] });
+  let scen = 'ok';
+  function render() {
+    const d = ST.devices[id], r = run();
+    s.body.innerHTML = `<div class="seg" data-devs style="margin-bottom:12px;overflow-x:auto">${devList().map(x => `<button class="${x.id === id ? 'on' : ''}" data-id="${esc(x.id)}">${esc(x.id)}</button>`).join('')}</div>
+      <div class="route">${NODES.map((n, i) => { const stt = r.states[i], isCur = !r.over && i === r.node; return `<div class="stop ${stt || ''} ${isCur ? 'cur' : ''}"><span class="dot">${stt === 'ok' ? I.check : stt === 'bad' ? I.x : i + 1}</span><div><b>${n}</b><small>${esc(r.notes[i] || (isCur ? (r.phase === 'arrive' ? 'arrival scan pending' : 'verified, new PL Key pending') : 'waiting'))}</small></div></div>`; }).join('')}</div>
+      <div class="films"><figure><canvas width="240" height="240" data-cv></canvas>Visible</figure><figure><canvas width="240" height="240" data-cu></canvas>UV</figure></div>
+      <div data-verdict style="margin-top:12px"></div>
+      ${d.seed != null && !r.over && !playing ? `<div class="lbl">Auto-play scenario (virtual film)</div><div class="seg" data-scen><button data-s="ok" class="${scen === 'ok' ? 'on' : ''}">Authorized</button><button data-s="sub" class="${scen === 'sub' ? 'on' : ''}">Case 1 swap</button><button data-s="viol" class="${scen === 'viol' ? 'on' : ''}">Case 2 off-ledger</button></div>` : ''}
+      <div class="lbl">Events</div><ul class="evlog">${r.log.slice().reverse().map(l => `<li>${l}</li>`).join('') || '<li class="mut">No events yet.</li>'}</ul>`;
+    s.body.querySelectorAll('[data-devs] button').forEach(b => b.addEventListener('click', () => { if (playing) return; id = b.dataset.id; render(); }));
+    s.body.querySelectorAll('[data-scen] button').forEach(b => b.addEventListener('click', () => { scen = b.dataset.s; render(); }));
+    paintLast(); verdictBox();
+    s.foot.innerHTML = '';
+    if (playing) { s.foot.innerHTML = `<button class="btn" data-stop>Stop auto-play</button>`; s.foot.querySelector('[data-stop]').addEventListener('click', () => { playing = false; }); return; }
+    if (r.over) { s.foot.innerHTML = `<button class="btn pri" data-reset>Start a new route</button>`; s.foot.querySelector('[data-reset]').addEventListener('click', () => { delete RUNS[id]; render(); }); return; }
+    const node = NODES[r.node];
+    const main = r.phase === 'arrive' ? `<button class="btn pri" data-arr>${I.cam} Arrival scan at ${node}</button>` : `<button class="btn pri" data-iss>${I.renew} Issue new PL Key at ${node}</button>`;
+    s.foot.innerHTML = d.seed != null ? `${main}<button class="btn" data-auto>${I.play} Auto-play the route</button>` : main;
+    s.foot.querySelector('[data-arr]')?.addEventListener('click', manualArrive);
+    s.foot.querySelector('[data-iss]')?.addEventListener('click', manualIssue);
+    s.foot.querySelector('[data-auto]')?.addEventListener('click', autoplay);
+  }
+  let last = { v: null, u: null };
+  function paintLast() { const cv = s.body.querySelector('[data-cv]'), cu = s.body.querySelector('[data-cu]'); for (const [c, w] of [[cv, last.v], [cu, last.u]]) { const g = c.getContext('2d'); g.fillStyle = '#0c0d0f'; g.fillRect(0, 0, 240, 240); if (w) g.drawImage(w, 32, 32, 320, 320, 0, 0, 240, 240); } }
+  function verdictBox() { const r = run(), el = s.body.querySelector('[data-verdict]'); if (!r.over) { el.innerHTML = ''; return; } el.innerHTML = `<div class="verdict ${r.over.ok ? 'ok' : 'bad'}">${r.over.ok ? I.check : I.x}<b>${esc(r.over.t)}</b><span>${esc(r.over.d)}</span></div>`;  requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' })); }
+  const ev = (node, txt, res, ok) => run().log.push(`<span class="mut">${esc(node)}</span> ${esc(txt)}${res ? ` <b class="${ok ? 'ok' : 'bad'}">${esc(res)}</b>` : ''}`);
+  async function arrive(wv, wu) {
+    const r = run(), d = ST.devices[id], node = NODES[r.node]; last = { v: wv, u: wu }; render();
+    await busy.on('Arrival scan at ' + node, 'Checking Serial Key, then PL Key'); await pause(150);
+    const rs = checkSerial(d, wv);
+    if (!rs.ok) {
+      busy.off(); await addBlock(node, 'VERIFY', d.id, 'COUNTERFEIT', { serialHD: +rs.hd.toFixed(4) });
+      r.states[r.node] = 'bad'; r.notes[r.node] = 'counterfeit detected'; r.over = { ok: false, t: 'Counterfeit', d: `Case 1. The film at ${node} is not ${d.id} (Serial HD ${rs.hd.toFixed(3)}). Shipment quarantined.` };
+      ev(node, `Serial HD ${rs.hd.toFixed(3)}.`, 'COUNTERFEIT', false); return render();
     }
-  } catch (e) { if (e !== 0) { console.error(e); logEv('Error', String(e)); } }
-  if (my === run) { $('play').disabled = false; $('stop').disabled = true; }
-}
-$('play').addEventListener('click', chainRun);
-$('stop').addEventListener('click', () => { run++; $('play').disabled = false; $('stop').disabled = true; logEv('Run', 'Stopped.'); });
-drawTrack(-1, []);
-{ const g1 = $('cVis').getContext('2d'), g2 = $('cUv').getContext('2d'); g1.fillStyle = g2.fillStyle = '#111'; g1.fillRect(0, 0, 384, 384); g2.fillRect(0, 0, 384, 384); }
+    const rp = checkPL(d, wu); busy.off();
+    if (!rp.ok) {
+      await addBlock(node, 'VERIFY', d.id, 'PROCESS VIOLATION', { serialHD: +rs.hd.toFixed(4), plHD: +rp.hd.toFixed(4) });
+      r.states[r.node] = 'bad'; r.notes[r.node] = 'process violation'; r.over = { ok: false, t: 'Process violation', d: `Case 2. Authentic ${d.id}, but its PL Key (HD ${rp.hd.toFixed(3)}) is not the one the ledger authorized. Deviation between ${r.lastOk} and ${node}.` };
+      ev(node, `Serial HD ${rs.hd.toFixed(3)}, PL HD ${rp.hd.toFixed(3)}.`, 'PROCESS VIOLATION', false); return render();
+    }
+    await addBlock(node, 'VERIFY', d.id, 'VERIFIED', { serialHD: +rs.hd.toFixed(4), plHD: +rp.hd.toFixed(4) });
+    ev(node, `Serial HD ${rs.hd.toFixed(3)}, PL HD ${rp.hd.toFixed(3)}.`, 'VERIFIED', true);
+    if (r.node === NODES.length - 1) { r.states[r.node] = 'ok'; r.notes[r.node] = 'verified, delivered'; r.over = { ok: true, t: 'Authentic', d: `Same physical film at every node, and every process step matches the ledger.` }; }
+    else { r.phase = 'issue'; r.notes[r.node] = 'verified, new PL Key pending'; }
+    render();
+  }
+  async function issue(wu) {
+    const r = run(), d = ST.devices[id], node = NODES[r.node];
+    await busy.on('Registering new PL Key', 'Comparing with the previous key'); await pause(150);
+    const m = P.match(wu, P.s2k(d.pl), P.s2k(d.pmask), 'pl', d.pref, { polish: wu.__photo }), sim = 1 - m.hd;
+    if (sim > ST.th.r) { busy.off(); toast(`Pattern still matches the old key (similarity ${sim.toFixed(2)}). Reset and re-spray first.`); return; }
+    const nk = P.enroll(wu, 'pl', ST.th.f);
+    d.pl = P.k2s(nk.key); d.pmask = P.k2s(nk.mask); d.pref = nk.ref; d.gen = (d.gen || 0) + 1; d.thumbUv = thumbURL(wu);
+    d.hist = [...(d.hist || []), { gen: d.gen, t: new Date().toISOString(), sim: +sim.toFixed(4), node }].slice(-20);
+    await putDevice(d); await addBlock(node, 'ISSUE', d.id, 'ISSUED', { gen: d.gen, similarity: +sim.toFixed(4), plHash: await P.sha(d.pl + d.pmask) });
+    busy.off(); last.u = wu;
+    ev(node, `Reset, processed, re-sprayed. PL gen ${d.gen}, similarity to previous ${sim.toFixed(3)}.`, 'ISSUED', true);
+    r.states[r.node] = 'ok'; r.notes[r.node] = `verified, PL gen ${d.gen} issued`; r.lastOk = node; r.node++; r.phase = 'arrive';
+    render();
+  }
+  async function manualArrive() {
+    const d = ST.devices[id];
+    const wv = await camera({ title: 'Arrival: visible light', kind: 'vis', virtuals: [...vGenuineVis(d), ...vFakeVis()] }); if (!wv) return;
+    const wu = await camera({ title: 'Arrival: UV light', kind: 'uv', virtuals: [...vCurUv(d), ...(d.seed != null ? [{ label: 'Re-sprayed off-ledger (unauthorized)', make: () => P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 50, true) }] : [])] }); if (!wu) return;
+    arrive(wv, wu);
+  }
+  async function manualIssue() {
+    const d = ST.devices[id];
+    const wu = await camera({ title: 'New PL Key: UV after re-spray', kind: 'uv', virtuals: d.seed != null ? [{ label: 'After reset and new spray', make: () => P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 1, false) }, { label: 'Without re-spray (old pattern)', make: () => P.renderVirtual(d.seed, 'uv', d.gen || 0, false) }] : [] }); if (!wu) return;
+    issue(wu);
+  }
+  async function showReset(d) { const cu = s.body.querySelector('[data-cu]'), g = cu.getContext('2d'); for (const c of [1, 0, 1]) { g.drawImage(P.renderVirtual(d.seed, 'uv', { reset: c }, false), 32, 32, 320, 320, 0, 0, 240, 240); await pause(450); } }
+  async function autoplay() {
+    playing = true; render();
+    try {
+      while (playing && !run().over) {
+        const r = run(), d = ST.devices[id], node = NODES[r.node];
+        if (r.phase === 'arrive') {
+          await pause(500); if (!playing) break;
+          let seed = d.seed, gen = d.gen || 0;
+          if (r.node === 2 && scen === 'sub') { seed = rndSeed(); ev('Transit', 'Package swapped for a look-alike film.', null, false); }
+          if (r.node === 2 && scen === 'viol') { gen += 50; ev('Transit', 'Unauthorized site reset and re-sprayed the film.', null, false); }
+          await arrive(P.renderVirtual(seed, 'vis', null, true), P.renderVirtual(seed, 'uv', gen, true));
+          if (run().over) break; playing && render();
+        } else {
+          ev(node, 'Full-area Br reset: film locked in one colour.'); render(); await showReset(d); if (!playing) break;
+          await issue(P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 1, false));
+        }
+      }
+    } finally { playing = false; render(); }
+  }
+  render(); return s.el;
+};
 
-/* ---------- routing ---------- */
-function route() {
-  const v = ['verify', 'renew', 'chain'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'verify';
-  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.dataset.v === v));
-  $('ledger').style.display = v === 'chain' ? 'none' : '';
-}
-addEventListener('hashchange', route); route();
-refreshDevices(); renderLedger();
+/* ---------- 4. renewal ---------- */
+SCREENS.renew = (p) => {
+  const s = shell('Renewal'), st = { id: p.id || devList()[0]?.id, step: 0, gate: null, res: null };
+  function render() {
+    const d = ST.devices[st.id], steps = `<div class="steps">${[0, 1, 2].map(i => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('')}</div>`;
+    s.foot.innerHTML = '';
+    if (st.step === 0) {
+      s.body.innerHTML = `${steps}<p class="lead">A new PL Key is registered only after the Serial Key proves this is the same physical film. A substitute cannot take over the record.</p>${picker(st.id)}`;
+      fillDevThumbs(s.body); s.body.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { st.id = b.dataset.dev; render(); }));
+      s.foot.innerHTML = `<button class="btn pri" data-go>${I.cam} Step 1: prove identity</button>`;
+      s.foot.querySelector('[data-go]').addEventListener('click', async () => {
+        const w = await camera({ title: 'Identity: visible light', kind: 'vis', virtuals: [...vGenuineVis(d), ...vFakeVis()] }); if (!w) return;
+        await busy.on('Checking Serial Key'); const rs = checkSerial(d, w); busy.off();
+        if (!rs.ok) { await addBlock('Renewal', 'PL_UPDATE', d.id, 'DENIED (identity)', { serialHD: +rs.hd.toFixed(4) }); st.res = { ok: false, t: 'Update denied', d: `Serial Key does not match ${d.id} (HD ${rs.hd.toFixed(3)}). The record stays with the original film.`, rs }; st.step = 2; }
+        else { st.gate = rs; st.step = 1; }
+        render();
+      });
+    } else if (st.step === 1) {
+      s.body.innerHTML = `${steps}<div class="verdict ok">${I.check}<b>Identity confirmed</b><span>${esc(d.id)}, Serial HD ${st.gate.hd.toFixed(3)}</span></div><div class="hero fade"><div class="big">${I.renew}</div><h2>Reset and re-spray</h2><p>Erase the PL pattern with a full-area halide reset, apply selective exchange, then photograph the film under UV.</p></div>`;
+      s.foot.innerHTML = `<button class="btn pri" data-go>${I.cam} Step 2: capture new PL Key</button>`;
+      s.foot.querySelector('[data-go]').addEventListener('click', async () => {
+        const w = await camera({ title: 'New PL Key: UV light', kind: 'uv', virtuals: d.seed != null ? [{ label: 'After reset and new spray', make: () => P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 1, false) }, { label: 'Without re-spray (old pattern)', make: () => P.renderVirtual(d.seed, 'uv', d.gen || 0, false) }] : [] }); if (!w) return;
+        await busy.on('Registering new PL Key', 'Comparing with the previous key'); await pause(150);
+        const oldK = P.s2k(d.pl), m = P.match(w, oldK, P.s2k(d.pmask), 'pl', d.pref, { polish: w.__photo }), sim = 1 - m.hd;
+        if (sim > ST.th.r) { busy.off(); await addBlock('Renewal', 'PL_UPDATE', d.id, 'DENIED (not renewed)', { similarity: +sim.toFixed(4) }); st.res = { ok: false, t: 'Not renewed', d: `The pattern still matches the old PL Key (similarity ${sim.toFixed(3)}). Reset and re-spray before registering.` }; st.step = 2; return render(); }
+        const nk = P.enroll(w, 'pl', ST.th.f);
+        d.pl = P.k2s(nk.key); d.pmask = P.k2s(nk.mask); d.pref = nk.ref; d.gen = (d.gen || 0) + 1; d.thumbUv = thumbURL(w);
+        d.hist = [...(d.hist || []), { gen: d.gen, t: new Date().toISOString(), sim: +sim.toFixed(4), node: 'Renewal' }].slice(-20);
+        await putDevice(d); await addBlock('Renewal', 'PL_UPDATE', d.id, 'UPDATED', { serialHD: +st.gate.hd.toFixed(4), similarity: +sim.toFixed(4), plHash: await P.sha(d.pl + d.pmask) });
+        busy.off(); st.res = { ok: true, t: 'New PL Key registered', d: `Generation ${d.gen}. Similarity to the previous key ${sim.toFixed(3)}; independent keys share about 0.34.`, oldK, nk }; st.step = 2; render();
+      });
+    } else {
+      const r = st.res;
+      s.body.innerHTML = `${steps}<div class="verdict ${r.ok ? 'ok' : 'bad'}">${r.ok ? I.check : I.x}<b>${esc(r.t)}</b><span>${esc(r.d)}</span></div>${r.ok ? '<div class="kgrid" data-k></div>' : ''}`;
+      if (r.ok) s.body.querySelector('[data-k]').append(fig(keyCanvas(r.oldK, 'pl'), 'Previous PL'), fig(keyCanvas(r.nk.key, 'pl', r.nk.mask), 'New PL'), fig(keyCanvas(P.s2k(d.serial), 'serial', P.s2k(d.smask)), 'Serial (kept)'));
+      s.foot.innerHTML = `<div class="row2"><button class="btn" data-home>Home</button><button class="btn pri" data-again>Renew again</button></div>`;
+      s.foot.querySelector('[data-home]').addEventListener('click', home);
+      s.foot.querySelector('[data-again]').addEventListener('click', () => { st.step = 0; st.gate = null; st.res = null; render(); });
+    }
+  }
+  render(); return s.el;
+};
+
+/* ---------- device detail ---------- */
+SCREENS.device = (p) => {
+  const d = ST.devices[p.id], s = shell(d ? d.id : 'Key');
+  if (!d) { s.body.innerHTML = '<p class="mut">This key no longer exists.</p>'; return s.el; }
+  s.body.innerHTML = `<div class="kgrid" data-k></div><div class="stats"><div><small>PL generation</small><b>${d.gen || 0}</b></div><div><small>Enrolled</small><b style="font-size:14px">${esc(new Date(d.created || d.hist?.[0]?.t || Date.now()).toLocaleDateString())}</b></div></div>
+    <div class="lbl">PL Key history</div>${(d.hist || []).slice().reverse().map(x => `<div class="blk"><div class="t"><span>Gen ${x.gen}${x.node ? ', ' + esc(x.node) : ''}</span><span class="mono">${x.sim == null ? 'enrolled' : 'sim ' + x.sim.toFixed(3)}</span></div><div class="h">${esc(new Date(x.t).toLocaleString())}</div></div>`).join('')}`;
+  const k = s.body.querySelector('[data-k]');
+  const tv = new Image(); if (d.thumbVis) tv.src = d.thumbVis;
+  const c0 = document.createElement('canvas'); c0.width = c0.height = 96; tv.onload = () => c0.getContext('2d').drawImage(tv, 0, 0);
+  k.append(fig(c0, 'Film'), fig(keyCanvas(P.s2k(d.serial), 'serial', P.s2k(d.smask)), 'Serial Key'), fig(keyCanvas(P.s2k(d.pl), 'pl', P.s2k(d.pmask)), 'PL Key'));
+  s.foot.innerHTML = `<div class="row2"><button class="btn" data-del>${I.trash} Delete</button><button class="btn pri" data-ver>${I.shield} Verify</button></div>`;
+  let armed = false;
+  s.foot.querySelector('[data-del]').addEventListener('click', async e => { if (!armed) { armed = true; e.currentTarget.textContent = 'Tap again to delete'; return; } await delDevice(d.id); toast(d.id + ' deleted. Its ledger blocks remain.'); back(); });
+  s.foot.querySelector('[data-ver]').addEventListener('click', () => go('verify', { id: d.id }));
+  return s.el;
+};
+
+/* ---------- ledger ---------- */
+SCREENS.ledger = () => {
+  const s = shell('Ledger', { right: `<button class="ib" data-val aria-label="Validate chain">${I.shield}</button>` });
+  const okR = r => /^(VERIFIED|ENROLLED|UPDATED|ISSUED)/.test(r);
+  s.body.innerHTML = `<p class="lead">Each block holds SHA-256 hashes of the keys and the hash of the previous block.</p><div data-msg class="mono" style="font-size:13px;margin-bottom:6px"></div>
+    ${ST.ledger.slice().reverse().map(b => `<div class="blk"><div class="t"><span><span class="mono mut">#${b.i}</span> ${esc(b.node)} <span class="mut">${esc(b.action)}</span></span><span class="${okR(b.result) ? 'ok' : 'bad'}">${esc(b.result)}</span></div><div class="t h"><span>${esc(b.device)} ${esc(new Date(b.t).toLocaleString())}</span><span class="mono">${esc(b.hash.slice(0, 10))}</span></div></div>`).join('') || '<p class="mut">No blocks yet.</p>'}`;
+  s.el.querySelector('[data-val]').addEventListener('click', async () => {
+    let prev = '0'.repeat(64), bad = null; for (const b of ST.ledger) { if (b.prev !== prev || await blockHash(b) !== b.hash) { bad = b.i; break; } prev = b.hash; }
+    s.body.querySelector('[data-msg]').textContent = bad == null ? `Chain valid: ${ST.ledger.length} blocks link and hash correctly.` : `Chain broken at block ${bad}.`;
+  });
+  s.foot.innerHTML = `<div class="row2"><button class="btn" data-cp>Copy records</button><button class="btn" data-im>Import records</button></div>`;
+  s.foot.querySelector('[data-cp]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(JSON.stringify({ devices: ST.devices, ledger: ST.ledger })); toast('Keys and ledger copied'); } catch { toast('Copy was blocked by the browser'); } });
+  s.foot.querySelector('[data-im]').addEventListener('click', () => go('import'));
+  return s.el;
+};
+SCREENS.import = () => {
+  const s = shell('Import records');
+  s.body.innerHTML = `<p class="lead">Paste records copied from another browser to move keys and the ledger here.</p><textarea rows="10" data-t placeholder="Paste here"></textarea>`;
+  s.foot.innerHTML = `<button class="btn pri" data-go>Merge</button>`;
+  s.foot.querySelector('[data-go]').addEventListener('click', async () => {
+    try {
+      const j = JSON.parse(s.body.querySelector('[data-t]').value); const devs = j.devices || {}, led = Array.isArray(j.ledger) ? j.ledger : [];
+      for (const d of Object.values(devs)) if (d && d.id && d.serial && d.pl) await putDevice(d);
+      if (led.length > ST.ledger.length) { ST.ledger = led; saveLocal(); if (ST.db) for (const b of led) try { await ST.db.doc('ledger/b' + String(b.i).padStart(6, '0')).set(b); } catch {} }
+      toast(`Merged ${Object.keys(devs).length} keys`); home();
+    } catch { toast('That does not look like copied records.'); }
+  });
+  return s.el;
+};
+
+/* ---------- settings ---------- */
+SCREENS.settings = () => {
+  const s = shell('Settings');
+  const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
+  s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
+    <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
+  s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
+  return s.el;
+};
+
+/* ================= start ================= */
+const first = mount('home'); app.append(first.el); cur = first;
 }
 </script>
 </body>
