@@ -220,56 +220,72 @@
     let s = 0; for (let i = 1; i < 4; i++) if (q[i][0] + q[i][1] < q[s][0] + q[s][1]) s = i;
     return [0, 1, 2, 3].map(i => q[(s + i) % 4]);
   }
-  // kind 'uv': film is the bright region; 'vis': film is the textured region (clusters)
-  function detectQuad(src, kind) {
-    const [sw, sh] = dimsOf(src), sc = Math.min(1, 360 / Math.max(sw, sh)), w = Math.max(8, Math.round(sw * sc)), h = Math.max(8, Math.round(sh * sc));
-    const c = mk(w, h), g = ctx2(c); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
-    const p = g.getImageData(0, 0, w, h).data, gray = new Float32Array(w * h);
-    for (let i = 0; i < w * h; i++) gray[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
-    let f;
-    if (kind === 'uv') f = boxMean(gray, w, h, 2);
-    else {
-      const m = boxMean(gray, w, h, 3), sq = boxMean(gray.map(v => v * v), w, h, 3);
-      f = boxMean(m.map((v, i) => Math.sqrt(Math.max(0, sq[i] - v * v))), w, h, 3);
-    }
-    const th = otsu(f); let bin = new Float32Array(w * h); for (let i = 0; i < w * h; i++) bin[i] = f[i] > th ? 1 : 0;
-    const r = Math.max(2, Math.round(Math.min(w, h) / 90));
-    bin = boxMean(bin, w, h, r).map(v => v > 0.01 ? 1 : 0); bin = boxMean(bin, w, h, r).map(v => v > 0.99 ? 1 : 0); // close
-    bin = boxMean(bin, w, h, r).map(v => v > 0.99 ? 1 : 0); bin = boxMean(bin, w, h, r).map(v => v > 0.01 ? 1 : 0); // open
-    const lab = new Int32Array(w * h).fill(-1), stack = []; let best = null, bs = 0;
+  // Film detection without assumptions about the background: several feature maps
+  // (luminance texture, colour texture, brightness, darkness) are segmented, and the
+  // candidate whose blob best fills a convex, roughly rectangular quad wins.
+  function feat(p, w, h, type, rr) {
+    rr = rr || 3;
+    const n = w * h, gray = new Float32Array(n);
+    for (let i = 0; i < n; i++) gray[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+    const tex = a => { const m = boxMean(a, w, h, rr), sq = boxMean(a.map(v => v * v), w, h, rr); return boxMean(m.map((v, i) => Math.sqrt(Math.max(0, sq[i] - v * v))), w, h, rr); };
+    if (type === 'tex') return tex(gray);
+    if (type === 'ctex') { const c = new Float32Array(n); for (let i = 0; i < n; i++) { const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2]; c[i] = Math.max(r, g, b) - Math.min(r, g, b); } return tex(c); }
+    if (type === 'bright') return boxMean(gray, w, h, 2);
+    return boxMean(gray.map(v => 255 - v), w, h, 2);
+  }
+  const polyArea = q => Math.abs(q.reduce((s, p, i) => s + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
+  function candidates(f, w, h) {
+    const th = otsu(f), r = Math.max(2, Math.round(Math.min(w, h) / 60));
+    let bin = new Float32Array(w * h); for (let i = 0; i < w * h; i++) bin[i] = f[i] > th ? 1 : 0;
+    bin = boxMean(bin, w, h, r).map(v => v > 0.01 ? 1 : 0); bin = boxMean(bin, w, h, r).map(v => v > 0.99 ? 1 : 0);
+    bin = boxMean(bin, w, h, r).map(v => v > 0.99 ? 1 : 0); bin = boxMean(bin, w, h, r).map(v => v > 0.01 ? 1 : 0);
+    const lab = new Int32Array(w * h).fill(-1), stack = [], out = [];
     for (let s = 0; s < w * h; s++) {
       if (!bin[s] || lab[s] >= 0) continue;
-      const id = s; lab[s] = id; stack.push(s); let area = 0, sx = 0, sy = 0; const edge = [];
+      lab[s] = s; stack.push(s); let area = 0; const edge = [];
       while (stack.length) {
-        const q = stack.pop(), x = q % w, y = (q / w) | 0; area++; sx += x; sy += y;
-        let bd = false;
+        const q = stack.pop(), x = q % w, y = (q / w) | 0; area++; let bd = false;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) { bd = true; continue; }
-          const nq = ny * w + nx; if (!bin[nq]) { bd = true; continue; } if (lab[nq] < 0) { lab[nq] = id; stack.push(nq); }
+          const nq = ny * w + nx; if (!bin[nq]) { bd = true; continue; } if (lab[nq] < 0) { lab[nq] = s; stack.push(nq); }
         }
         if (bd) edge.push([x, y]);
       }
-      if (area < 0.03 * w * h) continue;
-      const d = Math.hypot(sx / area - w / 2, sy / area - h / 2) / Math.hypot(w / 2, h / 2), score = area * Math.max(0.1, 1 - d);
-      if (score > bs) { bs = score; best = edge; }
+      if (area < 0.04 * w * h || area > 0.92 * w * h) continue;
+      let H = hull(edge); if (H.length > 64) { const k = H.length / 64; H = Array.from({ length: 64 }, (_, i) => H[Math.floor(i * k)]); }
+      if (H.length < 4) continue;
+      const q = maxQuad(H); if (!q) continue;
+      const Q = orderQuad(q), qa = polyArea(Q), fill = area / qa;
+      const ang = Q.map((p, i) => { const a = Q[(i + 3) % 4], b = Q[(i + 1) % 4], v1 = [a[0] - p[0], a[1] - p[1]], v2 = [b[0] - p[0], b[1] - p[1]]; return Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2))))) * 180 / Math.PI; });
+      const angPen = ang.every(a => a > 55 && a < 125) ? 1 : 0.15;
+      const m = 0.015 * Math.max(w, h), touch = Q.filter(p => p[0] < m || p[1] < m || p[0] > w - m || p[1] > h - m).length;
+      const sides = Q.map((p, i) => Math.hypot(p[0] - Q[(i + 1) % 4][0], p[1] - Q[(i + 1) % 4][1])), asp = Math.min(...sides) / Math.max(...sides);
+      const cx = Q.reduce((s2, p) => s2 + p[0], 0) / 4, cy = Q.reduce((s2, p) => s2 + p[1], 0) / 4, cen = Math.max(0.2, 1 - Math.hypot(cx - w / 2, cy - h / 2) / Math.hypot(w / 2, h / 2));
+      const score = Math.sqrt(area / (w * h)) * fill ** 3 * angPen * (touch >= 2 ? 0.1 : touch ? 0.6 : 1) * Math.min(1, asp / 0.45) * cen;
+      out.push({ Q, score });
     }
-    if (!best) return null;
-    let H = hull(best); if (H.length > 64) { const k = H.length / 64; H = Array.from({ length: 64 }, (_, i) => H[Math.floor(i * k)]); }
-    if (H.length < 4) return null;
-    const q = maxQuad(H); if (!q) return null;
-    const coarse = orderQuad(q.map(([x, y]) => [(x + 0.5) / sc, (y + 0.5) / sc]));
-    try { return refineQuad(src, coarse, kind) || coarse; } catch (e) { return coarse; }
+    return out;
+  }
+  function detectQuad(src, kind) {
+    const [sw, sh] = dimsOf(src); if (!sw || !sh) return null;
+    const sc = Math.min(1, 360 / Math.max(sw, sh)), w = Math.max(8, Math.round(sw * sc)), h = Math.max(8, Math.round(sh * sc));
+    const c = mk(w, h), g = ctx2(c); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
+    const p = g.getImageData(0, 0, w, h).data;
+    let best = null;
+    for (const type of kind === 'uv' ? ['ctex', 'tex', 'bright', 'dark'] : ['tex', 'ctex', 'dark', 'bright']) {
+      const wt = type === 'tex' || type === 'ctex' ? 1 : 0.45;
+      for (const cnd of candidates(feat(p, w, h, type), w, h)) { cnd.score *= wt; if (!best || cnd.score > best.score) best = { ...cnd, type }; }
+    }
+    if (!best || best.score < 0.05) return null;
+    const coarse = best.Q.map(([x, y]) => [(x + 0.5) / sc, (y + 0.5) / sc]);
+    try { return refineQuad(src, coarse, best.type) || coarse; } catch (e) { return coarse; }
   }
   // edge refinement at higher resolution: find the inside/outside transition along each side's normal,
   // fit a line per side, intersect neighbouring lines
-  function featureMap(src, kind, maxSide) {
+  function featureMap(src, type, maxSide) {
     const [sw, sh] = dimsOf(src), sc = Math.min(1, maxSide / Math.max(sw, sh)), w = Math.round(sw * sc), h = Math.round(sh * sc);
-    const c = scaled(src, sc), p = ctx2(c).getImageData(0, 0, w, h).data, gray = new Float32Array(w * h);
-    for (let i = 0; i < w * h; i++) gray[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
-    let f;
-    if (kind === 'uv') f = boxMean(gray, w, h, 1);
-    else { const m = boxMean(gray, w, h, 3), sq = boxMean(gray.map(v => v * v), w, h, 3); f = boxMean(m.map((v, i) => Math.sqrt(Math.max(0, sq[i] - v * v))), w, h, 2); }
-    return { f, w, h, sc };
+    const c = scaled(src, sc), p = ctx2(c).getImageData(0, 0, w, h).data;
+    return { f: feat(p, w, h, type, 1), w, h, sc };
   }
   function refineQuad(src, quad, kind) {
     const { f, w, h, sc } = featureMap(src, kind, 900), Q = quad.map(([x, y]) => [x * sc, y * sc]);

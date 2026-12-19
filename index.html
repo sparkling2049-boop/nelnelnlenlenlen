@@ -157,8 +157,11 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .sh-top b{flex:1;text-align:center;font-weight:600}
 .sh-top .ib:hover{background:#222}
 .sh-stage{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none}
-.sh-stage video,.sh-stage canvas.view{max-width:100%;max-height:100%;display:none}
-.sh-stage canvas.ov{position:absolute;pointer-events:none}
+.sh-stage video,.sh-stage canvas.view{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .2s}
+.sh-stage video.on,.sh-stage canvas.view.on{opacity:1}
+.sh-stage canvas.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tapcam{position:absolute;z-index:3;min-height:52px;padding:0 22px;border-radius:26px;border:0;background:#ff4f00;color:#fff;font-weight:600;font-size:16px}
+.sh-empty{position:relative;z-index:1}
 .sh-empty{text-align:center;color:#aaa;padding:24px;font-size:15px;max-width:300px}
 .sh-empty svg{width:56px;height:56px;margin-bottom:10px;color:#666}
 .sh-hint{text-align:center;font-size:13.5px;color:#bbb;min-height:40px;padding:6px 20px}
@@ -301,70 +304,85 @@ const canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia
 function camera({ title, kind, virtuals = [], auto = false }) {
   return new Promise(resolve => {
     const el = h(`<div class="sheet"><div class="sh-top"><button class="ib" data-x aria-label="Close">${I.close}</button><b>${esc(title)}</b><span style="width:44px"></span></div>
-      <div class="sh-stage"><video playsinline muted></video><canvas class="view"></canvas><canvas class="ov"></canvas><div class="sh-empty">${I.cam}<div></div></div></div>
+      <div class="sh-stage"><canvas class="view"></canvas><canvas class="ov"></canvas><div class="sh-empty">${I.cam}<div></div></div><button class="tapcam" hidden>Tap to start camera</button></div>
       <div class="sh-hint"></div>
       <div class="sh-bar"><label class="ib" aria-label="Take or choose a photo">${I.img}<input type="file" accept="image/*" capture="environment"></label><button class="shutter" aria-label="Capture" disabled></button><button class="ib" data-v aria-label="Virtual sample" ${virtuals.length ? '' : 'style="visibility:hidden"'}>${I.spark}</button></div>
       <div class="sh-confirm" hidden><button class="btn" data-retake>Retake</button><button class="btn acc" data-use>Use photo</button></div></div>`);
     app.append(el); el.getBoundingClientRect(); el.classList.add('on');
-    const q = s => el.querySelector(s), stage = q('.sh-stage'), video = q('video'), cv = q('canvas.view'), ov = q('canvas.ov'), empty = q('.sh-empty'), hint = q('.sh-hint');
+    const q = s => el.querySelector(s), stage = q('.sh-stage'), cv = q('canvas.view'), ov = q('canvas.ov'), empty = q('.sh-empty'), hint = q('.sh-hint'), tap = q('.tapcam');
     const bar = q('.sh-bar'), conf = q('.sh-confirm'), shutter = q('.shutter'), file = q('input');
+    // iOS Safari only paints camera video reliably when these are set before the stream attaches
+    const video = document.createElement('video');
+    video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', ''); video.setAttribute('autoplay', ''); video.setAttribute('muted', ''); video.muted = true; video.defaultMuted = true;
+    stage.prepend(video);
     let stream = null, timer = null, img = null, quad = null, work = null, scale = 1, lastQ = null, stable = 0, vmenu = null;
     const setHint = t => hint.textContent = t;
     function close(val) { stopLive(); el.classList.remove('on'); setTimeout(() => el.remove(), 380); resolve(val); }
     q('[data-x]').addEventListener('click', () => close(null));
-    function layoutOv(target) { const r = target.getBoundingClientRect(), s = stage.getBoundingClientRect(); ov.style.left = (r.left - s.left) + 'px'; ov.style.top = (r.top - s.top) + 'px'; ov.style.width = r.width + 'px'; ov.style.height = r.height + 'px'; ov.width = r.width * devicePixelRatio; ov.height = r.height * devicePixelRatio; return r; }
-    function drawQuad(Q, srcW, target, handles) {
-      const r = layoutOv(target), g = ov.getContext('2d'), k = r.width / srcW;
-      g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, r.width, r.height);
-      if (!Q) return; const P2 = Q.map(p => [p[0] * k, p[1] * k]);
-      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.rect(0, 0, r.width, r.height); g.moveTo(...P2[0]); P2.slice(1).forEach(p => g.lineTo(...p)); g.closePath(); g.fill('evenodd');
+    // displayed content box of an object-fit:contain element showing a w x h source
+    function box(w, hh) { const s = stage.getBoundingClientRect(), k = Math.min(s.width / w, s.height / hh); return { x: (s.width - w * k) / 2, y: (s.height - hh * k) / 2, k, sw: s.width, sh: s.height }; }
+    function drawQuad(Q, w, hh, handles) {
+      const b = box(w, hh), g = ov.getContext('2d'); ov.width = b.sw * devicePixelRatio; ov.height = b.sh * devicePixelRatio;
+      g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, b.sw, b.sh);
+      if (!Q) return; const P2 = Q.map(p => [b.x + p[0] * b.k, b.y + p[1] * b.k]);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.rect(b.x, b.y, w * b.k, hh * b.k); g.moveTo(...P2[0]); P2.slice(1).forEach(p => g.lineTo(...p)); g.closePath(); g.fill('evenodd');
       g.strokeStyle = '#ff4f00'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P2[0]); P2.slice(1).forEach(p => g.lineTo(...p)); g.closePath(); g.stroke();
       if (handles) P2.forEach(p => { g.beginPath(); g.arc(p[0], p[1], 13, 0, 7); g.fillStyle = 'rgba(255,79,0,.3)'; g.fill(); g.stroke(); });
     }
-    const srcW = () => img ? (img.naturalWidth || img.width) : 0;
+    const dims = s => [s.naturalWidth || s.videoWidth || s.width, s.naturalHeight || s.videoHeight || s.height];
     function showStill(src) {
-      empty.style.display = 'none'; video.style.display = 'none'; cv.style.display = 'block';
-      const w = src.naturalWidth || src.width, hh = src.naturalHeight || src.height; scale = Math.max(1, Math.max(w, hh) / 1200);
+      empty.style.display = 'none'; tap.hidden = true; video.classList.remove('on'); cv.classList.add('on');
+      const [w, hh] = dims(src); scale = Math.max(1, Math.max(w, hh) / 1200);
       cv.width = Math.round(w / scale); cv.height = Math.round(hh / scale); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
       bar.hidden = true; conf.hidden = false;
     }
-    const redraw = () => { if (img) drawQuad(quad, srcW(), cv, true); else if (work) drawQuad(null, 1, cv); };
+    const redraw = () => { if (img) drawQuad(quad, ...dims(img), true); else if (stream) {} else drawQuad(null, 1, 1); };
     function usePhoto(src, Q) {
       stopLive(); img = src; work = null; showStill(src);
       quad = Q || P.detectQuad(src, kind);
-      if (!quad) { const w = srcW(), hh = src.naturalHeight || src.height, s = Math.min(w, hh) * 0.4; quad = [[w / 2 - s, hh / 2 - s], [w / 2 + s, hh / 2 - s], [w / 2 + s, hh / 2 + s], [w / 2 - s, hh / 2 + s]]; setHint('Film not found automatically. Drag the four corners onto the film.'); }
-      else setHint('Film outlined. Drag a corner if it is off; orientation does not matter.');
+      const [w, hh] = dims(src);
+      if (!quad) { const s = Math.min(w, hh) * 0.4; quad = [[w / 2 - s, hh / 2 - s], [w / 2 + s, hh / 2 - s], [w / 2 + s, hh / 2 + s], [w / 2 - s, hh / 2 + s]]; setHint('Film not found automatically. Drag the four corners onto the film.'); }
+      else setHint('Film outlined automatically. Orientation does not matter.');
       requestAnimationFrame(redraw);
     }
-    file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const im = new Image(); im.onload = () => usePhoto(im); im.src = URL.createObjectURL(f); });
+    file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const im = new Image(); im.onload = () => { usePhoto(im); if (auto && quad) {} }; im.src = URL.createObjectURL(f); });
     q('[data-v]').addEventListener('click', () => {
       if (vmenu) { vmenu.remove(); vmenu = null; return; }
       vmenu = h(`<div class="vmenu"><small>Virtual sample</small>${virtuals.map((v, i) => `<button data-i="${i}">${esc(v.label)}</button>`).join('')}</div>`);
       stage.append(vmenu);
-      vmenu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = virtuals[+b.dataset.i]; vmenu.remove(); vmenu = null; stopLive(); img = null; quad = null; work = v.make(); showStill(work); drawQuad(null, 1, cv); setHint('Virtual capture: ' + v.label); if (auto) setTimeout(() => close(work), 350); });
+      vmenu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = virtuals[+b.dataset.i]; vmenu.remove(); vmenu = null; stopLive(); img = null; quad = null; work = v.make(); showStill(work); drawQuad(null, 1, 1); setHint('Virtual capture: ' + v.label); if (auto) setTimeout(() => close(work), 350); });
     });
-    q('[data-retake]').addEventListener('click', () => { img = null; work = null; quad = null; conf.hidden = true; bar.hidden = false; cv.style.display = 'none'; ov.getContext('2d').clearRect(0, 0, ov.width, ov.height); startLive(); });
+    q('[data-retake]').addEventListener('click', () => { img = null; work = null; quad = null; conf.hidden = true; bar.hidden = false; cv.classList.remove('on'); drawQuad(null, 1, 1); startLive(); });
     q('[data-use]').addEventListener('click', () => { if (work) return close(work); if (img && quad) close(Object.assign(P.warpToWork(img, quad), { __photo: true })); });
     let drag = null;
-    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width * scale, (e.clientY - r.top) * cv.height / r.height * scale]; };
-    stage.addEventListener('pointerdown', e => { if (!img || !quad || stream) return; const p = pos(e), r = cv.getBoundingClientRect(), tol = 34 * cv.width / r.width * scale; let k = -1, bd = tol; quad.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; k = i; } }); drag = { k, p, q0: quad.map(c => c.slice()) }; stage.setPointerCapture(e.pointerId); });
+    const pos = e => { const [w, hh] = dims(img), b = box(w, hh), s = stage.getBoundingClientRect(); return [(e.clientX - s.left - b.x) / b.k, (e.clientY - s.top - b.y) / b.k]; };
+    stage.addEventListener('pointerdown', e => { if (!img || !quad || stream) return; const p = pos(e), tol = 34 / box(...dims(img)).k; let k = -1, bd = tol; quad.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; k = i; } }); drag = { k, p, q0: quad.map(c => c.slice()) }; stage.setPointerCapture(e.pointerId); });
     stage.addEventListener('pointermove', e => { if (!drag) return; const p = pos(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; quad = drag.q0.map((c, i) => drag.k < 0 || i === drag.k ? [c[0] + dx, c[1] + dy] : c.slice()); redraw(); });
     const end = () => drag = null; stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
     addEventListener('resize', redraw);
-    function stopLive() { clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; shutter.disabled = true; }
+    function stopLive() { clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; video.classList.remove('on'); shutter.disabled = true; tap.hidden = true; }
+    const noLive = msg => { empty.style.display = 'block'; empty.querySelector('div').textContent = msg; setHint(kind === 'uv' ? 'Under UV light, fill the frame with the film.' : 'Under visible light, fill the frame with the film.'); };
+    async function play() {
+      try { await video.play(); } catch (e) { tap.hidden = false; return false; }
+      tap.hidden = true; return true;
+    }
+    tap.addEventListener('click', async () => { if (await play()) setTimeout(checkFrames, 800); });
+    function checkFrames() { if (stream && !video.videoWidth) tap.hidden = false; }
     async function startLive() {
-      const noLive = () => { empty.style.display = 'block'; empty.querySelector('div').textContent = canLive ? 'Live camera is not available on this page. Tap the photo button to take or choose a picture.' : 'Tap the photo button to take or choose a picture.'; setHint(kind === 'uv' ? 'Under UV light, fill the frame with the film.' : 'Under visible light, fill the frame with the film.'); };
-      if (!canLive) return noLive();
+      if (!canLive) return noLive('Tap the photo button to take or choose a picture.');
       try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
-      catch (e) { stream = null; return noLive(); }
-      video.srcObject = stream; await video.play().catch(() => {}); empty.style.display = 'none'; video.style.display = 'block'; shutter.disabled = false; lastQ = null; stable = 0;
+      catch (e) { stream = null; return noLive('Live camera is not available on this page. Tap the photo button to take or choose a picture.'); }
+      empty.style.display = 'none'; video.srcObject = stream; video.classList.add('on');
+      await new Promise(r => { if (video.readyState >= 1) r(); else { video.onloadedmetadata = r; setTimeout(r, 2500); } });
+      await play(); setTimeout(checkFrames, 1500);
+      shutter.disabled = false; lastQ = null; stable = 0;
       setHint(auto ? 'Hold steady. It captures by itself once the outline settles.' : 'Frame the film and press the shutter.');
       timer = setInterval(() => {
-        if (!video.videoWidth) return;
-        const Q = P.detectQuad(video, kind); drawQuad(Q, video.videoWidth, video, false);
+        if (!video.videoWidth || video.paused) return;
+        const Q = P.detectQuad(video, kind); drawQuad(Q, video.videoWidth, video.videoHeight, false);
         if (Q) { const mv = lastQ ? Math.max(...Q.map((p, i) => Math.hypot(p[0] - lastQ[i][0], p[1] - lastQ[i][1]))) / video.videoWidth : 1; stable = mv < 0.012 ? stable + 1 : 0; lastQ = Q; if (auto && stable >= 3) snap(); }
         else { stable = 0; lastQ = null; }
-      }, 280);
+      }, 300);
     }
     function snap() {
       if (!stream || !video.videoWidth) return;
@@ -544,7 +562,7 @@ SCREENS.chain = (p) => {
     if (playing) { s.foot.innerHTML = `<button class="btn" data-stop>Stop auto-play</button>`; s.foot.querySelector('[data-stop]').addEventListener('click', () => { playing = false; }); return; }
     if (r.over) { s.foot.innerHTML = `<button class="btn pri" data-reset>Start a new route</button>`; s.foot.querySelector('[data-reset]').addEventListener('click', () => { delete RUNS[id]; render(); }); return; }
     const node = NODES[r.node];
-    const main = r.phase === 'arrive' ? `<button class="btn pri" data-arr>${I.cam} Arrival scan at ${node}</button>` : `<button class="btn pri" data-iss>${I.renew} Issue new PL Key at ${node}</button>`;
+    const main = r.phase === 'arrive' ? `<button class="btn pri" data-arr>${I.cam} Arrival scan at ${node}</button>` : `<button class="btn pri" data-iss>${I.renew} Re-key at ${node}: Serial check, then new PL Key</button>`;
     s.foot.innerHTML = d.seed != null ? `${main}<button class="btn" data-auto>${I.play} Auto-play the route</button>` : main;
     s.foot.querySelector('[data-arr]')?.addEventListener('click', manualArrive);
     s.foot.querySelector('[data-iss]')?.addEventListener('click', manualIssue);
@@ -575,9 +593,17 @@ SCREENS.chain = (p) => {
     else { r.phase = 'issue'; r.notes[r.node] = 'verified, new PL Key pending'; }
     render();
   }
-  async function issue(wu) {
+  async function issue(wv, wu, pre) {
     const r = run(), d = ST.devices[id], node = NODES[r.node];
-    await busy.on('Registering new PL Key', 'Comparing with the previous key'); await pause(150);
+    await busy.on('Re-keying at ' + node, 'Step 1: Serial Key must match before any new key'); await pause(150);
+    const rs = pre || checkSerial(d, wv); last.v = wv;
+    if (!rs.ok) {
+      busy.off(); await addBlock(node, 'PL_UPDATE', d.id, 'DENIED (identity)', { serialHD: +rs.hd.toFixed(4) });
+      r.states[r.node] = 'bad'; r.notes[r.node] = 're-key denied'; r.over = { ok: false, t: 'Re-key denied', d: `The film presented for re-keying at ${node} is not ${d.id} (Serial HD ${rs.hd.toFixed(3)}). A substitute cannot be enrolled under this record.` };
+      ev(node, `Re-key identity check: Serial HD ${rs.hd.toFixed(3)}.`, 'DENIED', false); return render();
+    }
+    ev(node, `Re-key identity check: Serial HD ${rs.hd.toFixed(3)}.`, 'SERIAL OK', true);
+    await busy.on('Registering new PL Key', 'Step 2: comparing with the previous key'); await pause(150);
     const m = P.match(wu, P.s2k(d.pl), P.s2k(d.pmask), 'pl', d.pref, { polish: wu.__photo }), sim = 1 - m.hd;
     if (sim > ST.th.r) { busy.off(); toast(`Pattern still matches the old key (similarity ${sim.toFixed(2)}). Reset and re-spray first.`); return; }
     const nk = P.enroll(wu, 'pl', ST.th.f);
@@ -597,8 +623,12 @@ SCREENS.chain = (p) => {
   }
   async function manualIssue() {
     const d = ST.devices[id];
+    const wv = await camera({ title: 'Re-key: identity check (visible)', kind: 'vis', virtuals: [...vGenuineVis(d), ...vFakeVis()] }); if (!wv) return;
+    await busy.on('Checking Serial Key', 'Identity must match before re-keying'); const pre = checkSerial(d, wv); busy.off();
+    if (!pre.ok) return issue(wv, null, pre);
+    toast(`Serial Key matched (HD ${pre.hd.toFixed(3)}). Reset, re-spray, then the UV scan.`); await pause(300);
     const wu = await camera({ title: 'New PL Key: UV after re-spray', kind: 'uv', virtuals: d.seed != null ? [{ label: 'After reset and new spray', make: () => P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 1, false) }, { label: 'Without re-spray (old pattern)', make: () => P.renderVirtual(d.seed, 'uv', d.gen || 0, false) }] : [] }); if (!wu) return;
-    issue(wu);
+    issue(wv, wu, pre);
   }
   async function showReset(d) { const cu = s.body.querySelector('[data-cu]'), g = cu.getContext('2d'); for (const c of [1, 0, 1]) { g.drawImage(P.renderVirtual(d.seed, 'uv', { reset: c }, false), 32, 32, 320, 320, 0, 0, 240, 240); await pause(450); } }
   async function autoplay() {
@@ -615,7 +645,7 @@ SCREENS.chain = (p) => {
           if (run().over) break; playing && render();
         } else {
           ev(node, 'Full-area Br reset: film locked in one colour.'); render(); await showReset(d); if (!playing) break;
-          await issue(P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 1, false));
+          await issue(P.renderVirtual(d.seed, 'vis', null, true), P.renderVirtual(d.seed, 'uv', (d.gen || 0) + 1, false));
         }
       }
     } finally { playing = false; render(); }
