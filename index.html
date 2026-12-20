@@ -88,6 +88,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .hero p{margin:0;color:var(--mut);font-size:15px}
 .kgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kgrid figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}
+.kgrid.k2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:280px;margin:0 auto}
 .kgrid canvas{width:100%;aspect-ratio:1;display:block;border-radius:8px;image-rendering:pixelated;margin-bottom:5px;background:#000}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stats div{background:var(--card2);border-radius:12px;padding:10px}
@@ -159,7 +160,9 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .sh-top b{flex:1;text-align:center;font-weight:600}
 .sh-top .ib:hover{background:#222}
 .sh-stage{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none}
-.sh-stage video,.sh-stage canvas.view{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .2s}
+.sq{position:relative;width:min(56%,230px);aspect-ratio:1;border-radius:22px;overflow:hidden;background:#111;transition:width .32s cubic-bezier(.2,.8,.2,1);cursor:zoom-in;touch-action:none}
+.sq.big{width:min(100%,calc(100dvh - 340px));cursor:zoom-out}
+.sh-stage video,.sh-stage canvas.view{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}
 .sh-stage video.on,.sh-stage canvas.view.on{opacity:1}
 .sh-stage canvas.view{z-index:1}.sh-stage canvas.ov{z-index:2}
 .sh-stage canvas.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -331,23 +334,23 @@ const canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia
 function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
   return new Promise(resolve => {
     const el = h(`<div class="sheet"><div class="sh-top"><button class="ib" data-x aria-label="Close">${I.close}</button><b>${esc(title)}</b><span style="width:44px"></span></div>
-      <div class="sh-stage"><canvas class="view"></canvas><canvas class="ov"></canvas><div class="sh-empty">${I.cam}<div></div></div><button class="tapcam" hidden>Tap to start camera</button></div>
+      <div class="sh-stage"><div class="sq" hidden><canvas class="view"></canvas><canvas class="ov"></canvas><button class="tapcam" hidden>Tap to start camera</button></div><div class="sh-empty">${I.cam}<div></div></div></div>
       <div class="sh-hint"></div>
       <div class="sh-bar"><label class="ib" aria-label="Take or choose a photo">${I.img}<input type="file" accept="image/*" capture="environment"></label><button class="shutter" aria-label="Capture" disabled></button><button class="ib" data-v aria-label="Virtual sample" ${virtuals.length ? '' : 'style="visibility:hidden"'}>${I.spark}</button></div>
       <div class="sh-confirm" hidden><button class="btn" data-retake>Retake</button><button class="btn acc" data-use>Use photo</button></div></div>`);
     app.append(el); el.getBoundingClientRect(); el.classList.add('on');
-    const q = s => el.querySelector(s), stage = q('.sh-stage'), cv = q('canvas.view'), ov = q('canvas.ov'), empty = q('.sh-empty'), hint = q('.sh-hint'), tap = q('.tapcam');
+    const q = s => el.querySelector(s), stage = q('.sh-stage'), sq = q('.sq'), cv = q('canvas.view'), ov = q('canvas.ov'), empty = q('.sh-empty'), hint = q('.sh-hint'), tap = q('.tapcam');
     const bar = q('.sh-bar'), conf = q('.sh-confirm'), shutter = q('.shutter'), file = q('input');
     // iOS Safari only paints camera video reliably when these are set before the stream attaches
     const video = document.createElement('video');
     video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', ''); video.setAttribute('autoplay', ''); video.setAttribute('muted', ''); video.muted = true; video.defaultMuted = true;
-    stage.prepend(video);
+    sq.prepend(video);
     let stream = null, timer = null, img = null, quad = null, work = null, scale = 1, lastQ = null, stable = 0, vmenu = null;
     const setHint = t => hint.textContent = t;
     function close(val) { stopLive(); el.classList.remove('on'); setTimeout(() => el.remove(), 380); resolve(val); }
     q('[data-x]').addEventListener('click', () => close(null));
     // displayed content box of an object-fit:contain element showing a w x h source
-    function box(w, hh) { const s = stage.getBoundingClientRect(), k = Math.min(s.width / w, s.height / hh); return { x: (s.width - w * k) / 2, y: (s.height - hh * k) / 2, k, sw: s.width, sh: s.height }; }
+    function box(w, hh) { const s = sq.getBoundingClientRect(), k = Math.max(s.width / w, s.height / hh); return { x: (s.width - w * k) / 2, y: (s.height - hh * k) / 2, k, sw: s.width, sh: s.height }; }
     function drawQuad(Q, w, hh, handles) {
       const b = box(w, hh), g = ov.getContext('2d'); ov.width = b.sw * devicePixelRatio; ov.height = b.sh * devicePixelRatio;
       g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, b.sw, b.sh);
@@ -375,7 +378,7 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
       if (Q) { const P2 = Q.map(p => [b.x + p[0] * b.k, b.y + p[1] * b.k]); g.strokeStyle = '#ff4f00'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P2[0]); P2.slice(1).forEach(p => g.lineTo(...p)); g.closePath(); g.stroke(); }
     }
     function showStill(src) {
-      empty.style.display = 'none'; tap.hidden = true; video.classList.remove('on'); cv.classList.add('on');
+      empty.style.display = 'none'; sq.hidden = false; tap.hidden = true; video.classList.remove('on'); cv.classList.add('on');
       const [w, hh] = dims(src); scale = Math.max(1, Math.max(w, hh) / 1200);
       cv.width = Math.round(w / scale); cv.height = Math.round(hh / scale); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
       bar.hidden = true; conf.hidden = false;
@@ -386,7 +389,8 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
       const [w, hh] = dims(src);
       quad = Q || accept(P.detectQuad(src, kind), w, hh) || guide(w, hh);
       setHint('Check the orange outline. If it is off, drag the four corners onto the film edges, then press Use photo.');
-      requestAnimationFrame(redraw);
+      if (!demo()) sq.classList.add('big');
+      requestAnimationFrame(redraw); setTimeout(redraw, 340);
       if (demo()) { conf.hidden = true; setHint('Film detected'); requestAnimationFrame(() => drawQuad(quad, w, hh, false)); setTimeout(() => close(Object.assign(P.warpToWork(img, quad), { __photo: true })), 800); }
     }
     file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const im = new Image(); im.onload = () => { usePhoto(im); if (auto && quad) {} }; im.src = URL.createObjectURL(f); });
@@ -399,10 +403,21 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
     q('[data-retake]').addEventListener('click', () => { img = null; work = null; quad = null; conf.hidden = true; bar.hidden = false; drawQuad(null, 1, 1); startLive(); });
     q('[data-use]').addEventListener('click', () => { if (work) return close(work); if (img && quad) close(Object.assign(P.warpToWork(img, quad), { __photo: true, __src: { img, quad: quad.map(c => c.slice()) } })); });
     let drag = null;
-    const pos = e => { const [w, hh] = dims(img), b = box(w, hh), s = stage.getBoundingClientRect(); return [(e.clientX - s.left - b.x) / b.k, (e.clientY - s.top - b.y) / b.k]; };
-    stage.addEventListener('pointerdown', e => { if (!img || !quad || stream) return; const p = pos(e), tol = 44 / box(...dims(img)).k; let k = -1, bd = tol; quad.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; k = i; } }); drag = { k, p, q0: quad.map(c => c.slice()) }; stage.setPointerCapture(e.pointerId); });
-    stage.addEventListener('pointermove', e => { if (!drag) return; const p = pos(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; quad = drag.q0.map((c, i) => drag.k < 0 || i === drag.k ? [c[0] + dx, c[1] + dy] : c.slice()); redraw(); });
-    const end = () => drag = null; stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    const pos = e => { const [w, hh] = dims(img), b = box(w, hh), s = sq.getBoundingClientRect(); return [(e.clientX - s.left - b.x) / b.k, (e.clientY - s.top - b.y) / b.k]; };
+    // a tap on the small square viewfinder enlarges it (and shrinks it again); dragging moves corners
+    let tapStart = null;
+    sq.addEventListener('pointerdown', e => {
+      tapStart = { x: e.clientX, y: e.clientY, moved: false }; sq.setPointerCapture(e.pointerId);
+      if (!img || !quad || stream || demo() || !sq.classList.contains('big')) return;
+      const p = pos(e), tol = 44 / box(...dims(img)).k; let k = -1, bd = tol; quad.forEach((c, i) => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; k = i; } });
+      if (k >= 0) drag = { k, p, q0: quad.map(c => c.slice()) };
+    });
+    sq.addEventListener('pointermove', e => {
+      if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8) tapStart.moved = true;
+      if (!drag) return; const p = pos(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; quad = drag.q0.map((c, i) => i === drag.k ? [c[0] + dx, c[1] + dy] : c.slice()); redraw();
+    });
+    sq.addEventListener('pointerup', () => { if (tapStart && !tapStart.moved && !drag) { sq.classList.toggle('big'); setTimeout(redraw, 340); } drag = null; tapStart = null; });
+    sq.addEventListener('pointercancel', () => { drag = null; tapStart = null; });
     addEventListener('resize', redraw);
     function stopLive() { clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; video.classList.remove('on'); if (!img && !work) cv.classList.remove('on'); shutter.disabled = true; tap.hidden = true; }
     const noLive = msg => { empty.style.display = 'block'; empty.querySelector('div').textContent = msg; setHint(kind === 'uv' ? 'Under UV light, fill the frame with the film.' : 'Under visible light, fill the frame with the film.'); };
@@ -416,7 +431,7 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
       if (!canLive) return noLive('Tap the photo button to take or choose a picture.');
       try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
       catch (e) { stream = null; return noLive('Live camera is not available on this page. Tap the photo button to take or choose a picture.'); }
-      empty.style.display = 'none'; video.srcObject = stream; video.classList.add('on'); cv.classList.add('on');
+      empty.style.display = 'none'; sq.hidden = false; video.srcObject = stream; video.classList.add('on'); cv.classList.add('on');
       // iOS Safari may decode camera frames without painting the <video>; draw each frame into a canvas instead
       const pg = cv.getContext('2d');
       const loop = () => { if (!stream) return; if (video.videoWidth) { const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), hh = Math.round(video.videoHeight * k); if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; } pg.drawImage(video, 0, 0, w, hh); } requestAnimationFrame(loop); };
@@ -424,7 +439,7 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
       await new Promise(r => { if (video.readyState >= 1) r(); else { video.onloadedmetadata = r; setTimeout(r, 2500); } });
       await play(); setTimeout(checkFrames, 1500);
       shutter.disabled = false; lastQ = null; stable = 0;
-      setHint(auto ? 'Put the film inside the white square and hold steady. It captures once the orange outline settles.' : 'Put the film inside the white square and press the shutter. You can fix the corners afterwards.');
+      setHint(auto ? 'Put the film inside the white square and hold steady. Tap the preview to enlarge.' : 'Put the film inside the white square and press the shutter. Tap the preview to enlarge.');
       timer = setInterval(() => {
         if (!video.videoWidth || video.paused) return;
         const Q = accept(P.detectQuad(video, kind, { res: 800 }), video.videoWidth, video.videoHeight); drawLive(Q, video.videoWidth, video.videoHeight);
@@ -532,14 +547,14 @@ SCREENS.enroll = () => {
           <div><small>Threshold filter</small><b>${excl} excluded</b></div><div><small>Used for authentication</small><b>${1024 - excl}</b></div></div>
           ${isS ? '' : `<p class="mut" style="font-size:13px;margin:12px 0 0">Calibrated emission colours: ${res.ref.map((r, i) => `<span class="sw" style="background:${refRGB(r)}"></span>${'RGB'[i]}`).join(' ')}</p>`}
           <p class="mut" style="font-size:13px;margin:8px 0 0">The ${Math.round(ST.th.f * 100)}% of domains with the smallest decision margin are excluded (${isS ? 'magenta' : 'white'}), as unstable domains cause most bit flips.</p></div>`;
-        const k = s.body.querySelector('[data-k]'); k.append(fig(filmCanvas(isS ? st.wv : st.wu), 'Aligned film'), fig(keyCanvas(res.key, isS ? 'serial' : 'pl'), 'Raw key'), fig(keyCanvas(res.key, isS ? 'serial' : 'pl', res.mask), 'After TF'));
+        const k = s.body.querySelector('[data-k]'); if (!demo()) k.append(fig(filmCanvas(isS ? st.wv : st.wu), 'Aligned film')); else k.classList.add('k2'); k.append(fig(keyCanvas(res.key, isS ? 'serial' : 'pl'), 'Raw key'), fig(keyCanvas(res.key, isS ? 'serial' : 'pl', res.mask), 'After TF'));
         s.foot.innerHTML = `<div class="row2"><button class="btn" data-re>Retake</button><button class="btn pri" data-next>Next</button></div>`;
         s.foot.querySelector('[data-re]').addEventListener('click', () => { if (isS) st.ser = null; else st.pl = null; render(); });
         s.foot.querySelector('[data-next]').addEventListener('click', () => { st.step++; render(); });
       }
     } else if (st.step === 2) {
       s.body.innerHTML = `${steps}<div class="fade"><div class="lbl" style="margin-top:0">Name this key</div><input class="field mono" id="enName" value="${esc(nextId())}" maxlength="40" autocomplete="off"><div class="lbl">Summary</div><div class="kgrid" data-k></div></div>`;
-      const k = s.body.querySelector('[data-k]'); k.append(fig(filmCanvas(st.wv), 'Visible'), fig(keyCanvas(st.ser.key, 'serial', st.ser.mask), 'Serial Key'), fig(keyCanvas(st.pl.key, 'pl', st.pl.mask), 'PL Key'));
+      const k = s.body.querySelector('[data-k]'); if (!demo()) k.append(fig(filmCanvas(st.wv), 'Visible')); else k.classList.add('k2'); k.append(fig(keyCanvas(st.ser.key, 'serial', st.ser.mask), 'Serial Key'), fig(keyCanvas(st.pl.key, 'pl', st.pl.mask), 'PL Key'));
       s.foot.innerHTML = `<button class="btn pri" data-save>Save key</button>`;
       s.foot.querySelector('[data-save]').addEventListener('click', save);
     } else {
@@ -832,7 +847,7 @@ SCREENS.settings = () => {
   const s = shell('Settings');
   const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
   s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
-    <p class="mut mono" style="font-size:12px">Build 2026-12-20i (demo loading, realistic HD)</p>
+    <p class="mut mono" style="font-size:12px">Build 2026-12-20j (square viewfinder)</p>
     <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
   s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
   s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Demo mode</div><div class="seg" data-mode>${[['real', 'Real'], ['accept', 'Always accept'], ['reject', 'Always reject']].map(([k, l]) => `<button data-m="${k}" class="${MODE === k ? 'on' : ''}">${l}</button>`).join('')}</div>
