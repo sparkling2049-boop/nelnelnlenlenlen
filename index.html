@@ -73,7 +73,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .dev small{color:var(--mut);font-size:13px}
 .dev.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .homebar{display:flex;gap:8px;margin-top:14px}
-.lablogo{margin:24px auto 4px;max-width:240px;background:#fff;border-radius:14px;padding:10px 14px}
+.lablogo{margin:0 auto;width:100%;max-width:200px;background:#fff;border-radius:12px;padding:8px 12px}
+.scr>footer.homefoot{border-top:0;padding-top:6px}
 .lablogo img{display:block;width:100%;height:auto}
 .homebar .btn{flex:1;min-height:46px;font-size:15px}
 </style>
@@ -356,7 +357,7 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
         const r = sq.getBoundingClientRect(), W2 = Math.round(r.width * devicePixelRatio), H2 = Math.round(r.height * devicePixelRatio);
         if (fx.width !== W2 || fx.height !== H2) { fx.width = W2; fx.height = H2; }
         g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); const w = r.width, hh = r.height;
-        g.clearRect(0, 0, w, hh); g.fillStyle = 'rgba(6,8,10,.78)'; g.fillRect(0, 0, w, hh);
+        g.clearRect(0, 0, w, hh); g.fillStyle = 'rgba(6,8,10,.68)'; g.fillRect(0, 0, w, hh);
         for (let i = 0; i < 2; i++) if (pts.length < 70) pts.push({ x: Math.random(), y: Math.random(), a: 0, life: 0, max: 30 + Math.random() * 60, r: 0.6 + Math.random() * 1.6 });
         for (let i = pts.length - 1; i >= 0; i--) {
           const q = pts[i]; q.life++; const k = q.life / q.max; q.a = k < 0.3 ? k / 0.3 : k > 0.7 ? (1 - k) / 0.3 : 1;
@@ -543,7 +544,8 @@ SCREENS.home = () => {
   s.body.innerHTML = `<div class="home-top"><h1>PUF Verifier</h1><p>${n ? `${n} key${n > 1 ? 's' : ''} enrolled. ${ST.ledger.length} ledger blocks.` : 'Start by enrolling the keys of a film.'}</p></div>
     <div class="tiles">${tiles.map((t, i) => `<button class="tile ${t.first ? 'first' : ''}" data-go="${t.k}" ${!t.first && !n ? 'disabled' : ''}><span class="ic">${t.ic}</span>${!t.first && !n ? `<span class="lock">${I.lock}</span>` : ''}<span><span class="n">0${i + 1}</span><b>${t.t}</b><small>${!t.first && !n ? 'Enroll a key first' : t.d}</small></span></button>`).join('')}</div>
     ${n ? `<div class="lbl">Enrolled keys</div>${devList().map(d => `<button class="dev" data-dev="${esc(d.id)}">${devThumb(d)}<span><b>${esc(d.id)}</b><small>PL generation ${d.gen || 0}${d.seed != null ? ', virtual film' : ''}</small></span></button>`).join('')}` : ''}`;
-  s.body.insertAdjacentHTML('beforeend', `<div class="lablogo"><img src="${LOGO}" alt="Nanocrystal Electronics Lab, Korea University"></div>`);
+  // the lab logo sits in the fixed footer, so it stays visible however long the key list gets
+  s.foot.innerHTML = `<div class="lablogo"><img src="${LOGO}" alt="Nanocrystal Electronics Lab, Korea University"></div>`; s.foot.classList.add('homefoot');
   s.body.addEventListener('click', e => { const t = e.target.closest('[data-go]'); if (t && !t.disabled) go(t.dataset.go); const d = e.target.closest('[data-dev]'); if (d) go('device', { id: d.dataset.dev }); });
   s.el.querySelector('[data-led]').addEventListener('click', () => go('ledger'));
   s.el.querySelector('[data-set]').addEventListener('click', () => go('settings'));
@@ -884,7 +886,7 @@ SCREENS.settings = () => {
   const s = shell('Settings');
   const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
   s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
-    <p class="mut mono" style="font-size:12px">Build 2026-12-20n (scenario in settings)</p>
+    <p class="mut mono" style="font-size:12px">Build 2026-12-20o (logo pinned, lighter scan overlay)</p>
     <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
   s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
   s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Demo mode</div><div class="seg" data-mode>${[['real', 'Real'], ['accept', 'Always accept'], ['reject', 'Always reject']].map(([k, l]) => `<button data-m="${k}" class="${MODE === k ? 'on' : ''}">${l}</button>`).join('')}</div>
