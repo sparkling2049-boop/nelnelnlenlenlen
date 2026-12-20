@@ -357,7 +357,7 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
         const r = sq.getBoundingClientRect(), W2 = Math.round(r.width * devicePixelRatio), H2 = Math.round(r.height * devicePixelRatio);
         if (fx.width !== W2 || fx.height !== H2) { fx.width = W2; fx.height = H2; }
         g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); const w = r.width, hh = r.height;
-        g.clearRect(0, 0, w, hh); g.fillStyle = 'rgba(6,8,10,.68)'; g.fillRect(0, 0, w, hh);
+        g.clearRect(0, 0, w, hh); g.fillStyle = 'rgba(6,8,10,.35)'; g.fillRect(0, 0, w, hh);
         for (let i = 0; i < 2; i++) if (pts.length < 70) pts.push({ x: Math.random(), y: Math.random(), a: 0, life: 0, max: 30 + Math.random() * 60, r: 0.6 + Math.random() * 1.6 });
         for (let i = pts.length - 1; i >= 0; i--) {
           const q = pts[i]; q.life++; const k = q.life / q.max; q.a = k < 0.3 ? k / 0.3 : k > 0.7 ? (1 - k) / 0.3 : 1;
@@ -886,7 +886,7 @@ SCREENS.settings = () => {
   const s = shell('Settings');
   const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
   s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
-    <p class="mut mono" style="font-size:12px">Build 2026-12-20o (logo pinned, lighter scan overlay)</p>
+    <p class="mut mono" style="font-size:12px">Build 2026-12-20p (scan overlay 35%)</p>
     <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
   s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
   s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Demo mode</div><div class="seg" data-mode>${[['real', 'Real'], ['accept', 'Always accept'], ['reject', 'Always reject']].map(([k, l]) => `<button data-m="${k}" class="${MODE === k ? 'on' : ''}">${l}</button>`).join('')}</div>
