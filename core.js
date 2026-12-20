@@ -137,7 +137,7 @@
       const d = ref.map(r => Math.hypot(dm.ch[k * 3] - r[0], dm.ch[k * 3 + 1] - r[1], dm.ch[k * 3 + 2] - r[2]));
       let b = 0; for (let q = 1; q < 3; q++) if (d[q] < d[b]) b = q;
       const sorted = [...d].sort((p, q) => p - q);
-      key[k] = b; margin[k] = (sorted[1] - sorted[0]) * Math.min(1, dm.I[k] / mI);
+      key[k] = b; margin[k] = dm.I[k] < 0.25 * mI ? 0 : (sorted[1] - sorted[0]) * Math.min(1, dm.I[k] / mI); // empty domains carry no colour
     }
     return { key, margin };
   }
@@ -384,6 +384,30 @@
     return w;
   }
 
+  // Final edge trim on the straightened image: walk in from each side's midline until the
+  // film's dot density is reached, so background outside the film never enters the key.
+  function trimWork(work, kind) {
+    const g = ctx2(work), p = g.getImageData(0, 0, W, W).data, f = feat(p, W, W, kind === 'uv' ? 'dots' : 'cont', 1);
+    const lo = (W - S) / 2, hi = W - lo, c0 = Math.round(W / 2 - S * 0.3), c1 = Math.round(W / 2 + S * 0.3);
+    const prof = (side, t) => { let s2 = 0; for (let u = c0; u < c1; u++) { const x = side === 'l' ? t : side === 'r' ? W - 1 - t : u, y = side === 't' ? t : side === 'b' ? W - 1 - t : u; s2 += f[y * W + x]; } return s2 / (c1 - c0); };
+    const inner = []; for (let y = c0; y < c1; y += 2) for (let x = c0; x < c1; x += 2) inner.push(f[y * W + x]); inner.sort((a, b) => a - b);
+    const lvl = inner[inner.length >> 1]; if (!(lvl > 0)) return work;
+    const edge = {};
+    for (const sd of ['l', 'r', 't', 'b']) {
+      // from 25% inside the nominal edge, step outward until density stays below half the interior level
+      let t = Math.round(lo + S * 0.25), run = 0, e = 0;
+      for (; t >= 2; t--) { if (prof(sd, t) < 0.5 * lvl) { if (++run >= 3) { e = t + 3; break; } } else run = 0; }
+      edge[sd] = e || lo; // nothing found: keep nominal
+    }
+    const x0 = edge.l, x1 = W - 1 - edge.r, y0 = edge.t, y1 = W - 1 - edge.b, nw = x1 - x0, nh = y1 - y0;
+    if (nw < S * 0.75 || nh < S * 0.75 || nw > S * 1.15 || nh > S * 1.15) return work;
+    if (Math.abs(x0 - lo) < 1.5 && Math.abs(y0 - lo) < 1.5 && Math.abs(x1 - hi) < 1.5 && Math.abs(y1 - hi) < 1.5) return work;
+    const o = mk(W, W), og = ctx2(o); og.fillStyle = '#000'; og.fillRect(0, 0, W, W); og.imageSmoothingQuality = 'high';
+    const kx = S / nw, ky = S / nh; // map [x0,x1] -> [lo,hi]
+    og.drawImage(work, 0, 0, W, W, lo - x0 * kx, lo - y0 * ky, W * kx, W * ky);
+    return o;
+  }
+
   // alignment search over the four 90-degree orientations (a square film has no marked corner),
   // small rotations and shifts, then refinement; returns lowest HD
   function match(work, ref, mask, kind, colRef, opts) {
@@ -439,5 +463,5 @@
     return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
   }
 
-  G.PUF = { W, S, A, N, mk, rng, renderVirtual, sprayStates, toWork, detectQuad, warpToWork, homog, analyze, serialKey, plKey, domains, calibrate, classify, tfMask, hd, enroll, match, k2s, s2k, sha, PLC };
+  G.PUF = { W, S, A, N, mk, rng, renderVirtual, sprayStates, toWork, detectQuad, warpToWork, trimWork, homog, analyze, serialKey, plKey, domains, calibrate, classify, tfMask, hd, enroll, match, k2s, s2k, sha, PLC };
 })(typeof window !== 'undefined' ? window : globalThis);
