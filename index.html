@@ -357,7 +357,7 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
         if (fx.width !== W2 || fx.height !== H2) { fx.width = W2; fx.height = H2; }
         g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); const w = r.width, hh = r.height;
         g.clearRect(0, 0, w, hh); g.fillStyle = 'rgba(6,8,10,.78)'; g.fillRect(0, 0, w, hh);
-        for (let i = 0; i < 4; i++) if (pts.length < 160) pts.push({ x: Math.random(), y: Math.random(), a: 0, life: 0, max: 30 + Math.random() * 60, r: 0.6 + Math.random() * 1.6 });
+        for (let i = 0; i < 2; i++) if (pts.length < 70) pts.push({ x: Math.random(), y: Math.random(), a: 0, life: 0, max: 30 + Math.random() * 60, r: 0.6 + Math.random() * 1.6 });
         for (let i = pts.length - 1; i >= 0; i--) {
           const q = pts[i]; q.life++; const k = q.life / q.max; q.a = k < 0.3 ? k / 0.3 : k > 0.7 ? (1 - k) / 0.3 : 1;
           if (q.life >= q.max) { pts.splice(i, 1); continue; }
@@ -365,9 +365,6 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
           if (i > 0 && i % 7 === 0) { const o = pts[i - 1]; if (Math.hypot(o.x - q.x, o.y - q.y) < 0.25) { g.globalAlpha = q.a * 0.25; g.strokeStyle = '#fff'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(q.x * w, q.y * hh); g.lineTo(o.x * w, o.y * hh); g.stroke(); } }
         }
         g.globalAlpha = 1;
-        const y = ((now - t0) / 1600 % 1) * (hh + 40) - 20, grd = g.createLinearGradient(0, y - 18, 0, y + 2);
-        grd.addColorStop(0, 'rgba(255,79,0,0)'); grd.addColorStop(1, 'rgba(255,79,0,.55)'); g.fillStyle = grd; g.fillRect(0, y - 18, w, 20);
-        g.fillStyle = 'rgba(255,140,80,.9)'; g.fillRect(0, y, w, 1.5);
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -497,6 +494,9 @@ const vCurUv = d => d.seed != null ? [{ label: d.id + ' current PL pattern', mak
 // The camera, outline and alignment screens are real; only the key values and HDs are synthetic.
 let MODE = 'real'; try { MODE = localStorage.getItem('puf.mode') || 'real'; } catch {}
 const setMode = m => { MODE = m; try { localStorage.setItem('puf.mode', m); } catch {} };
+// supply-chain scenario, applied at the Distributor: ok (case #3), plnu (case #2 PL Key not updated), sub (case #1 Serial mismatch)
+let SCEN = 'ok'; try { SCEN = localStorage.getItem('puf.scen') || 'ok'; } catch {}
+const setScen = v => { SCEN = v; try { localStorage.setItem('puf.scen', v); } catch {} };
 const demo = () => MODE !== 'real';
 const rbits = () => Uint8Array.from({ length: 1024 }, () => Math.random() < 0.5 ? 1 : 0);
 const rtrits = () => Uint8Array.from({ length: 1024 }, () => { const u = Math.random(); return u < 0.29 ? 0 : u < 0.70 ? 1 : 2; }); // R/G/B fractions as measured in the paper
@@ -676,17 +676,14 @@ const RUNS = {};
 SCREENS.chain = (p) => {
   const s = shell('Supply-chain run'); let id = p.id || devList()[0]?.id, playing = false;
   const run = () => RUNS[id] || (RUNS[id] = { node: 1, phase: 'arrive', states: ['ok'], notes: ['enrolled, PL gen ' + (ST.devices[id]?.gen || 0)], lastOk: 'Manufacturer', over: null, log: [] });
-  let scen = 'ok'; // ok: case #3 normal, plnu: case #2 PL Key not updated (node bypassed), sub: case #1 Serial mismatch
   function render() {
     const d = ST.devices[id], r = run();
     s.body.innerHTML = `<div class="seg" data-devs style="margin-bottom:12px;overflow-x:auto">${devList().map(x => `<button class="${x.id === id ? 'on' : ''}" data-id="${esc(x.id)}">${esc(x.id)}</button>`).join('')}</div>
       <div class="route">${NODES.map((n, i) => { const stt = r.states[i], isCur = !r.over && i === r.node; return `<div class="stop ${stt || ''} ${isCur ? 'cur' : ''}"><span class="dot">${stt === 'ok' ? I.check : stt === 'bad' ? I.x : i + 1}</span><div><b>${n}</b><small>${esc(r.notes[i] || (isCur ? (r.phase === 'arrive' ? 'arrival scan pending' : 'verified, new PL Key pending') : 'waiting'))}</small></div></div>`; }).join('')}</div>
       <div class="films keys2"><figure><canvas width="240" height="240" data-cv></canvas><span data-lv>Serial Key</span></figure><figure><canvas width="240" height="240" data-cu></canvas><span data-lu>PL Key</span></figure></div>
       <div data-verdict style="margin-top:12px"></div>
-      ${(d.seed != null || demo()) && !r.over && !playing ? `<div class="lbl">Scenario (applied at the Distributor)</div><div class="seg" data-scen>${[['ok', 'Normal'], ['plnu', 'PL not updated'], ['sub', 'Serial mismatch']].map(([k, l]) => `<button data-s="${k}" class="${scen === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       <div class="lbl">Events</div><ul class="evlog">${r.log.slice().reverse().map(l => `<li>${l}</li>`).join('') || '<li class="mut">No events yet.</li>'}</ul>`;
     s.body.querySelectorAll('[data-devs] button').forEach(b => b.addEventListener('click', () => { if (playing) return; id = b.dataset.id; last = { s: null, p: null, ls: 'Serial Key (enrolled)', lp: 'PL Key (current)' }; render(); }));
-    s.body.querySelectorAll('[data-scen] button').forEach(b => b.addEventListener('click', () => { scen = b.dataset.s; render(); }));
     paintLast(); verdictBox();
     s.foot.innerHTML = '';
     if (playing) { s.foot.innerHTML = `<button class="btn" data-stop>Stop auto-play</button>`; s.foot.querySelector('[data-stop]').addEventListener('click', () => { playing = false; }); return; }
@@ -712,7 +709,7 @@ SCREENS.chain = (p) => {
   async function arrive(wv, wu) {
     const r = run(), d = ST.devices[id], node = NODES[r.node]; render();
     await busy.on('Arrival scan at ' + node, 'Checking Serial Key, then PL Key'); await pause(150);
-    const sc = r.node === 2 ? scen : 'ok';
+    const sc = r.node === 2 ? SCEN : 'ok';
     if (sc === 'sub') ev('Transit', 'The package was swapped for a look-alike film.', null, false);
     if (sc === 'plnu') ev(NODES[1], 'Node bypassed: a new PL Key was registered, but the film was never re-encoded.', null, false);
     const rs = await checkSerial(d, wv, sc === 'sub'); last.s = rs.key; last.ls = `Serial Key (measured at ${node})`;
@@ -779,8 +776,8 @@ SCREENS.chain = (p) => {
         if (r.phase === 'arrive') {
           await pause(500); if (!playing) break;
           let seed = d.seed ?? 1, gen = d.gen || 0;
-          if (r.node === 2 && scen === 'sub') seed = rndSeed();
-          if (r.node === 2 && scen === 'plnu') gen = Math.max(0, gen - 1); // the film still carries the previous pattern
+          if (r.node === 2 && SCEN === 'sub') seed = rndSeed();
+          if (r.node === 2 && SCEN === 'plnu') gen = Math.max(0, gen - 1); // the film still carries the previous pattern
           await arrive(P.renderVirtual(seed, 'vis', null, true), P.renderVirtual(seed, 'uv', gen, true));
           if (run().over) break; playing && render();
         } else {
@@ -887,11 +884,14 @@ SCREENS.settings = () => {
   const s = shell('Settings');
   const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
   s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
-    <p class="mut mono" style="font-size:12px">Build 2026-12-20m (paper scenarios, demo scan effect)</p>
+    <p class="mut mono" style="font-size:12px">Build 2026-12-20n (scenario in settings)</p>
     <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
   s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
   s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Demo mode</div><div class="seg" data-mode>${[['real', 'Real'], ['accept', 'Always accept'], ['reject', 'Always reject']].map(([k, l]) => `<button data-m="${k}" class="${MODE === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <p class="mut" style="font-size:13px;margin:8px 0 0">Always accept and Always reject keep the real camera and outline steps but use generated keys: enrollment draws random keys, verification adds 0.4 to 2% noise (accept) or compares an unrelated key (reject).</p>`);
+    <p class="mut" style="font-size:13px;margin:8px 0 0">Always accept and Always reject keep the real camera and outline steps but use generated keys: enrollment draws random keys, verification adds 3 to 8% (Serial) or 4 to 10% (PL) noise in accept mode, or compares an unrelated key in reject mode.</p>`);
+  s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Supply-chain scenario</div><div class="seg" data-scn>${[['ok', 'Normal'], ['plnu', 'PL not updated'], ['sub', 'Serial mismatch']].map(([k, l]) => `<button data-c="${k}" class="${SCEN === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="mut" style="font-size:13px;margin:8px 0 0">Applied at the Distributor in Supply-chain run. Normal: authentic (case #3). PL not updated: the film keeps its previous PL Key, so the Serial Key passes and the PL Key fails (case #2). Serial mismatch: the film was swapped (case #1).</p>`);
+  s.body.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { setScen(b.dataset.c); s.body.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); toast(b.textContent + ' scenario'); }));
   s.body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.m); s.body.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); toast(b.textContent + ' mode'); }));
   return s.el;
 };
