@@ -117,11 +117,15 @@
     return { key: bits, margin };
   }
   const DEFREF = [[0.60, 0.27, 0.13], [0.22, 0.60, 0.18], [0.24, 0.24, 0.52]];
+  // Domain colours after removing the background level of each channel (black level, ambient
+  // light, UV lamp leak): the emitting dots cover a minority of the area, so a low percentile
+  // of each channel is the background.
   function domains(px) {
+    const bg = [0, 1, 2].map(c => { const v = new Uint8Array(A * A); for (let i = 0; i < A * A; i++) v[i] = px[i * 4 + c]; v.sort(); return v[Math.floor(A * A * 0.3)]; });
     const ch = new Float32Array(N * N * 3), I = new Float32Array(N * N);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       let R = 0, Gg = 0, B = 0;
-      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) { const i = ((4 * y + yy) * A + 4 * x + xx) * 4; R += px[i]; Gg += px[i + 1]; B += px[i + 2]; }
+      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) { const i = ((4 * y + yy) * A + 4 * x + xx) * 4; R += Math.max(0, px[i] - bg[0]); Gg += Math.max(0, px[i + 1] - bg[1]); B += Math.max(0, px[i + 2] - bg[2]); }
       const s = R + Gg + B + 1e-6, k = y * N + x; ch[k * 3] = R / s; ch[k * 3 + 1] = Gg / s; ch[k * 3 + 2] = B / s; I[k] = s;
     }
     return { ch, I };
@@ -230,12 +234,20 @@
     const tex = a => { const m = boxMean(a, w, h, rr), sq = boxMean(a.map(v => v * v), w, h, rr); return boxMean(m.map((v, i) => Math.sqrt(Math.max(0, sq[i] - v * v))), w, h, rr); };
     if (type === 'tex') return tex(gray);
     if (type === 'ctex') { const c = new Float32Array(n); for (let i = 0; i < n; i++) { const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2]; c[i] = Math.max(r, g, b) - Math.min(r, g, b); } return tex(c); }
+    if (type === 'dots') { // saturated emitting dots (UV)
+      const cs = new Uint8Array(n), mxs = new Uint8Array(n); for (let i = 0; i < n; i++) { const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2]; mxs[i] = Math.max(r, g, b); cs[i] = mxs[i] - Math.min(r, g, b); }
+      const sorted = cs.slice().sort(), thc = Math.max(12, 0.35 * sorted[Math.floor(n * 0.99)]); // adapts to exposure
+      const m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = cs[i] > thc && cs[i] > 0.3 * mxs[i] ? 1 : 0; return boxMean(m, w, h, 2);
+    }
+    if (type === 'cont') { // local contrast density (dots or clusters on any background)
+      const mb = boxMean(gray, w, h, 2), m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = Math.abs(gray[i] - mb[i]) > 14 ? 1 : 0; return boxMean(m, w, h, 2);
+    }
     if (type === 'bright') return boxMean(gray, w, h, 2);
     return boxMean(gray.map(v => 255 - v), w, h, 2);
   }
   const polyArea = q => Math.abs(q.reduce((s, p, i) => s + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
-  function candidates(f, w, h) {
-    const th = otsu(f), r = Math.max(2, Math.round(Math.min(w, h) / 60));
+  function candidates(f, w, h, rdiv) {
+    const th = otsu(f), r = Math.max(1, Math.round(Math.min(w, h) / (rdiv || 60)));
     let bin = new Float32Array(w * h); for (let i = 0; i < w * h; i++) bin[i] = f[i] > th ? 1 : 0;
     bin = boxMean(bin, w, h, r).map(v => v > 0.01 ? 1 : 0); bin = boxMean(bin, w, h, r).map(v => v > 0.99 ? 1 : 0);
     bin = boxMean(bin, w, h, r).map(v => v > 0.99 ? 1 : 0); bin = boxMean(bin, w, h, r).map(v => v > 0.01 ? 1 : 0);
@@ -251,7 +263,7 @@
         }
         if (bd) edge.push([x, y]);
       }
-      if (area < 0.04 * w * h || area > 0.92 * w * h) continue;
+      if (area < 0.012 * w * h || area > 0.92 * w * h) continue;
       let H = hull(edge); if (H.length > 64) { const k = H.length / 64; H = Array.from({ length: 64 }, (_, i) => H[Math.floor(i * k)]); }
       if (H.length < 4) continue;
       const q = maxQuad(H); if (!q) continue;
@@ -261,24 +273,29 @@
       const m = 0.015 * Math.max(w, h), touch = Q.filter(p => p[0] < m || p[1] < m || p[0] > w - m || p[1] > h - m).length;
       const sides = Q.map((p, i) => Math.hypot(p[0] - Q[(i + 1) % 4][0], p[1] - Q[(i + 1) % 4][1])), asp = Math.min(...sides) / Math.max(...sides);
       const cx = Q.reduce((s2, p) => s2 + p[0], 0) / 4, cy = Q.reduce((s2, p) => s2 + p[1], 0) / 4, cen = Math.max(0.2, 1 - Math.hypot(cx - w / 2, cy - h / 2) / Math.hypot(w / 2, h / 2));
-      const score = Math.sqrt(area / (w * h)) * fill ** 3 * angPen * (touch >= 2 ? 0.1 : touch ? 0.6 : 1) * Math.min(1, asp / 0.45) * cen;
+      const score = Math.pow(area / (w * h), 0.3) * fill ** 3 * angPen * (touch >= 2 ? 0.1 : touch ? 0.6 : 1) * Math.min(1, asp / 0.45) * cen;
       out.push({ Q, score });
     }
     return out;
   }
-  function detectQuad(src, kind) {
+  function detectQuad(src, kind, opts) {
+    const RES = (opts && opts.res) || 1100;
     const [sw, sh] = dimsOf(src); if (!sw || !sh) return null;
     const sc = Math.min(1, 360 / Math.max(sw, sh)), w = Math.max(8, Math.round(sw * sc)), h = Math.max(8, Math.round(sh * sc));
     const c = mk(w, h), g = ctx2(c); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
     const p = g.getImageData(0, 0, w, h).data;
     let best = null;
-    for (const type of kind === 'uv' ? ['ctex', 'tex', 'bright', 'dark'] : ['tex', 'ctex', 'dark', 'bright']) {
-      const wt = type === 'tex' || type === 'ctex' ? 1 : 0.45;
-      for (const cnd of candidates(feat(p, w, h, type), w, h)) { cnd.score *= wt; if (!best || cnd.score > best.score) best = { ...cnd, type }; }
+    // fine dots vanish when the frame is shrunk, so 'dots' and 'cont' are measured at high resolution, then pooled
+    const pooled = type => { const fm = featureMap(src, type, RES), o = new Float32Array(w * h), cnt = new Float32Array(w * h);
+      for (let y = 0; y < fm.h; y++) { const gy = Math.min(h - 1, (y * h / fm.h) | 0); for (let x = 0; x < fm.w; x++) { const gi = gy * w + Math.min(w - 1, (x * w / fm.w) | 0); o[gi] += fm.f[y * fm.w + x]; cnt[gi]++; } }
+      for (let i = 0; i < o.length; i++) o[i] /= cnt[i] || 1; return boxMean(o, w, h, 1); };
+    for (const type of kind === 'uv' ? ['dots', 'cont', 'ctex', 'tex', 'bright', 'dark'] : ['cont', 'tex', 'ctex', 'dots', 'dark', 'bright']) {
+      const wt = type === 'bright' || type === 'dark' ? 0.45 : kind === 'uv' && type !== 'dots' ? 0.6 : 1, fmap = type === 'dots' || type === 'cont' ? pooled(type) : feat(p, w, h, type);
+      for (const rdiv of [60, 160]) for (const cnd of candidates(fmap, w, h, rdiv)) { cnd.score *= wt; if (!best || cnd.score > best.score) best = { ...cnd, type }; }
     }
     if (!best || best.score < 0.05) return null;
     const coarse = best.Q.map(([x, y]) => [(x + 0.5) / sc, (y + 0.5) / sc]);
-    try { return refineQuad(src, coarse, best.type) || coarse; } catch (e) { return coarse; }
+    try { return refineQuad(src, coarse, kind === 'uv' ? 'dots' : 'cont') || coarse; } catch (e) { return coarse; }
   }
   // edge refinement at higher resolution: find the inside/outside transition along each side's normal,
   // fit a line per side, intersect neighbouring lines
@@ -323,7 +340,7 @@
       const l1 = lines[(s + 3) % 4], l2 = lines[s], den = l1.dx * l2.dy - l1.dy * l2.dx;
       if (Math.abs(den) < 1e-6) return null;
       const t = ((l2.x - l1.x) * l2.dy - (l2.y - l1.y) * l2.dx) / den, p = [l1.x + l1.dx * t, l1.y + l1.dy * t];
-      if (Math.hypot(p[0] - Q[s][0], p[1] - Q[s][1]) > Math.max(w, h) * 0.06) return null;
+      if (Math.hypot(p[0] - Q[s][0], p[1] - Q[s][1]) > 0.06 * Math.hypot(Q[s][0] - Q[(s + 1) % 4][0], Q[s][1] - Q[(s + 1) % 4][1])) return null;
       out.push([p[0] / sc, p[1] / sc]);
     }
     return out;
@@ -370,6 +387,9 @@
   // alignment search over the four 90-degree orientations (a square film has no marked corner),
   // small rotations and shifts, then refinement; returns lowest HD
   function match(work, ref, mask, kind, colRef, opts) {
+    // the camera's white balance and exposure differ from enrollment: recalibrate the three
+    // emission colours on this photo, starting from the enrolled ones so R, G and B keep their labels
+    if (kind !== 'serial') colRef = calibrate(domains(analyze(work)), colRef || DEFREF);
     const f = kind === 'serial' ? px => serialKey(px).key : px => plKey(px, colRef).key;
     let best = { hd: 2 };
     const tryT = t => { const k = f(analyze(work, t)); const h = hd(k, ref, mask); if (h < best.hd) best = { hd: h, t, key: k }; };
