@@ -4,7 +4,7 @@
 // PL Key = 32x32 domains of 4x4 px (4 subdomains) classified by chromaticity into R/G/B.
 (function (G) {
   'use strict';
-  const W = 384, S = 320, A = 128, N = 32;
+  const W = 384, S = 320, A = 128, N = 32, INSET = 0.9;
   const mk = (w, h) => {
     if (G.__mkCanvas) return G.__mkCanvas(w, h);
     const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
@@ -97,7 +97,7 @@
     t = t || { dx: 0, dy: 0, r: 0, s: 1 };
     ag.setTransform(1, 0, 0, 1, 0, 0); ag.fillStyle = '#000'; ag.fillRect(0, 0, A, A);
     ag.imageSmoothingEnabled = true; ag.imageSmoothingQuality = 'high';
-    ag.translate(A / 2, A / 2); ag.rotate(t.r * Math.PI / 180); ag.scale(A / S * t.s, A / S * t.s); ag.translate(-W / 2 - t.dx, -W / 2 - t.dy);
+    ag.translate(A / 2, A / 2); ag.rotate(t.r * Math.PI / 180); ag.scale(A / (S * INSET) * t.s, A / (S * INSET) * t.s); ag.translate(-W / 2 - t.dx, -W / 2 - t.dy); // keys come from the central 90%: the outermost 5% on each side is never used
     ag.drawImage(work, 0, 0);
     ag.setTransform(1, 0, 0, 1, 0, 0);
     return ag.getImageData(0, 0, A, A).data;
@@ -431,11 +431,28 @@
     const f = kind === 'serial' ? px => serialKey(px).key : px => plKey(px, colRef).key;
     let best = { hd: 2 };
     const tryT = t => { const k = f(analyze(work, t)); const h = hd(k, ref, mask); if (h < best.hd) best = { hd: h, t, key: k }; };
+    // coarse search uses the central domains only: they barely move when the outline's size is off
+    const cmask = Uint8Array.from(mask || new Uint8Array(N * N).fill(1), (v, i) => { const x = i % N, y = (i / N) | 0; return v && x >= 8 && x < 24 && y >= 8 && y < 24 ? 1 : 0; });
+    let cands = [];
+    const tryC = t => { const k = f(analyze(work, t)); cands.push({ hd: hd(k, ref, cmask), t }); };
     const R = (opts && opts.range) || 9, st = 3;
-    for (const o of [0, 90, 180, 270]) for (const r of [-3, 0, 3]) for (let dx = -R; dx <= R; dx += st) for (let dy = -R; dy <= R; dy += st) tryT({ dx, dy, r: o + r, s: 1 });
+    const stage = s0 => {
+      cands = [];
+      for (const o of [0, 90, 180, 270]) for (const r of [-3, 0, 3]) for (let dx = -R; dx <= R; dx += st) for (let dy = -R; dy <= R; dy += st) tryC({ dx, dy, r: o + r, s: s0 });
+      // keep the three best first-pass poses, each from a different orientation, and check them with the full key
+      cands.sort((a, b) => a.hd - b.hd); const top = [], seen = new Set();
+      for (const c of cands) { const o = Math.round(c.t.r / 90) & 3; if (seen.has(o)) continue; seen.add(o); top.push(c); if (top.length === 3) break; }
+      for (const c of top) {
+        tryT(c.t);
+        // the outline can be a few percent too large or small: scan scale too (about +-10%)
+        const o = c.t; for (let sc = 0.9; sc <= 1.101; sc += 0.025) for (let dx = -6; dx <= 6; dx += 3) for (let dy = -6; dy <= 6; dy += 3) tryT({ dx: o.dx + dx, dy: o.dy + dy, r: o.r, s: sc });
+      }
+    };
+    stage(1);
+    if (best.hd > 0.2) { stage(0.94); stage(1.06); } // poor first result: retry the coarse search at other sizes
     const b0 = best.t;
-    for (const r of [-1, 0, 1]) for (const s of [0.98, 1, 1.02]) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
-      tryT({ dx: b0.dx + i * 0.75, dy: b0.dy + j * 0.75, r: b0.r + r, s });
+    for (const r of [-1, 0, 1]) for (const s of [b0.s - 0.012, b0.s, b0.s + 0.012]) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
+      tryT({ dx: b0.dx + i * 0.75, dy: b0.dy + j * 0.75, r: b0.r + r, s: s });
     if (opts && opts.polish) best = polish(work, best, ref, mask, f);
     return best;
   }
@@ -477,5 +494,5 @@
     return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
   }
 
-  G.PUF = { W, S, A, N, mk, rng, renderVirtual, sprayStates, toWork, detectQuad, warpToWork, trimWork, homog, analyze, serialKey, plKey, domains, calibrate, classify, tfMask, hd, enroll, match, k2s, s2k, sha, PLC };
+  G.PUF = { W, S, A, N, INSET, mk, rng, renderVirtual, sprayStates, toWork, detectQuad, warpToWork, trimWork, homog, analyze, serialKey, plKey, domains, calibrate, classify, tfMask, hd, enroll, match, k2s, s2k, sha, PLC };
 })(typeof window !== 'undefined' ? window : globalThis);
