@@ -161,7 +161,7 @@
 
   function tfMask(margin, frac) {
     const s = [...margin].sort((a, b) => a - b), th = s[Math.floor(s.length * frac)] ?? -1, m = new Uint8Array(margin.length);
-    for (let i = 0; i < m.length; i++) m[i] = margin[i] >= th ? 1 : 0;
+    for (let i = 0; i < m.length; i++) m[i] = margin[i] >= th && margin[i] > 0 ? 1 : 0;
     return m;
   }
   function hd(a, b, mask) {
@@ -274,7 +274,7 @@
       const sides = Q.map((p, i) => Math.hypot(p[0] - Q[(i + 1) % 4][0], p[1] - Q[(i + 1) % 4][1])), asp = Math.min(...sides) / Math.max(...sides);
       const cx = Q.reduce((s2, p) => s2 + p[0], 0) / 4, cy = Q.reduce((s2, p) => s2 + p[1], 0) / 4, cen = Math.max(0.2, 1 - Math.hypot(cx - w / 2, cy - h / 2) / Math.hypot(w / 2, h / 2));
       const score = Math.pow(area / (w * h), 0.3) * fill ** 3 * angPen * (touch >= 2 ? 0.1 : touch ? 0.6 : 1) * Math.min(1, asp / 0.45) * cen;
-      out.push({ Q, score });
+      out.push({ Q, score, fill });
     }
     return out;
   }
@@ -284,18 +284,32 @@
     const sc = Math.min(1, 360 / Math.max(sw, sh)), w = Math.max(8, Math.round(sw * sc)), h = Math.max(8, Math.round(sh * sc));
     const c = mk(w, h), g = ctx2(c); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
     const p = g.getImageData(0, 0, w, h).data;
-    let best = null;
+    let bestTex = null, bestSolid = null;
     // fine dots vanish when the frame is shrunk, so 'dots' and 'cont' are measured at high resolution, then pooled
     const pooled = type => { const fm = featureMap(src, type, RES), o = new Float32Array(w * h), cnt = new Float32Array(w * h);
       for (let y = 0; y < fm.h; y++) { const gy = Math.min(h - 1, (y * h / fm.h) | 0); for (let x = 0; x < fm.w; x++) { const gi = gy * w + Math.min(w - 1, (x * w / fm.w) | 0); o[gi] += fm.f[y * fm.w + x]; cnt[gi]++; } }
       for (let i = 0; i < o.length; i++) o[i] /= cnt[i] || 1; return boxMean(o, w, h, 1); };
     for (const type of kind === 'uv' ? ['dots', 'cont', 'ctex', 'tex', 'bright', 'dark'] : ['cont', 'tex', 'ctex', 'dots', 'dark', 'bright']) {
-      const wt = type === 'bright' || type === 'dark' ? 0.45 : kind === 'uv' && type !== 'dots' ? 0.6 : 1, fmap = type === 'dots' || type === 'cont' ? pooled(type) : feat(p, w, h, type);
-      for (const rdiv of [60, 160]) for (const cnd of candidates(fmap, w, h, rdiv)) { cnd.score *= wt; if (!best || cnd.score > best.score) best = { ...cnd, type }; }
+      const isSolid = type === 'bright' || type === 'dark', wt = isSolid ? 1 : kind === 'uv' && type !== 'dots' ? 0.6 : 1;
+      const fmap = type === 'dots' || type === 'cont' ? pooled(type) : feat(p, w, h, type);
+      for (const rdiv of [60, 160]) for (const cnd of candidates(fmap, w, h, rdiv)) {
+        cnd.score *= wt; const c2 = { ...cnd, type };
+        if (isSolid) { if (cnd.fill > 0.9 && (!bestSolid || c2.score > bestSolid.score)) bestSolid = c2; }
+        else if (!bestTex || c2.score > bestTex.score) bestTex = c2;
+      }
     }
+    // The film is the textured (dotted) region. A solid square only supplies sharper edges when it
+    // encloses that region and is barely larger; a larger square has an empty border that is not film.
+    let best = bestTex;
+    if (bestSolid && bestTex) {
+      const inside = (Q, pt) => Q.every((p0, i) => { const q = Q[(i + 1) % 4]; return (q[0] - p0[0]) * (pt[1] - p0[1]) - (q[1] - p0[1]) * (pt[0] - p0[0]) >= -2; });
+      const r = polyArea(bestSolid.Q) / polyArea(bestTex.Q), encl = bestTex.Q.filter(pt => inside(bestSolid.Q, pt)).length >= 3;
+      if (encl && r > 0.9 && r < 1.15) best = bestSolid;
+      else if (!encl && bestSolid.score > 2.5 * bestTex.score) best = bestSolid;
+    } else if (!bestTex) best = bestSolid;
     if (!best || best.score < 0.05) return null;
     const coarse = best.Q.map(([x, y]) => [(x + 0.5) / sc, (y + 0.5) / sc]);
-    try { return refineQuad(src, coarse, kind === 'uv' ? 'dots' : 'cont') || coarse; } catch (e) { return coarse; }
+    try { return refineQuad(src, coarse, best.type === 'dark' || best.type === 'bright' ? best.type : kind === 'uv' ? 'dots' : 'cont') || coarse; } catch (e) { return coarse; }
   }
   // edge refinement at higher resolution: find the inside/outside transition along each side's normal,
   // fit a line per side, intersect neighbouring lines
