@@ -189,6 +189,9 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 @keyframes spin{to{transform:rotate(360deg)}}
 .busy p{margin:0;font-weight:500}
 .busy small{color:var(--mut)}
+.pbar{width:220px;height:6px;border-radius:3px;background:var(--line);margin:16px auto 6px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px}
+.pstep{font-size:12px;color:var(--mut)}
 .toast{position:absolute;left:50%;bottom:110px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:all .25s;z-index:50;pointer-events:none;max-width:86%;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -272,8 +275,28 @@ const devThumb = d => d.thumbVis ? `<img src="${esc(d.thumbVis)}" alt="">` : '<c
 function fillDevThumbs(root) { root.querySelectorAll('[data-dev]').forEach(el => { const c = el.querySelector('canvas'), d = ST.devices[el.dataset.dev]; if (c && d) { const k = keyCanvas(P.s2k(d.serial), 'serial'); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(k, 0, 0, 48, 48); } }); }
 
 /* ================= busy + toast ================= */
-const busyEl = h('<div class="busy"><div><div class="ring"></div><p></p><small></small></div></div>'); app.append(busyEl);
-const busy = { on(t, s) { busyEl.querySelector('p').textContent = t; busyEl.querySelector('small').textContent = s || ''; busyEl.classList.add('on'); return frame(); }, off() { busyEl.classList.remove('on'); } };
+const busyEl = h('<div class="busy"><div><div class="ring"></div><p></p><small></small><div class="pbar" hidden><i></i></div><div class="pstep mono" hidden></div></div></div>'); app.append(busyEl);
+const busy = {
+  on(t, s) { busyEl.querySelector('p').textContent = t; busyEl.querySelector('small').textContent = s || ''; busyEl.querySelector('.pbar').hidden = true; busyEl.querySelector('.pstep').hidden = true; busyEl.classList.add('on'); return frame(); },
+  off() { busyEl.classList.remove('on'); },
+  // staged progress: [[title, detail, ms], ...]
+  async run(steps) {
+    const bar = busyEl.querySelector('.pbar'), fill = bar.querySelector('i'), st = busyEl.querySelector('.pstep'), tot = steps.reduce((a, x) => a + x[2], 0);
+    busyEl.classList.add('on'); bar.hidden = false; st.hidden = false; fill.style.transition = 'none'; fill.style.width = '0'; let done = 0;
+    for (let i = 0; i < steps.length; i++) {
+      const [t, d, ms] = steps[i]; busyEl.querySelector('p').textContent = t; busyEl.querySelector('small').textContent = d; st.textContent = `Step ${i + 1} of ${steps.length}`;
+      done += ms; fill.getBoundingClientRect(); fill.style.transition = `width ${ms}ms linear`; fill.style.width = (done / tot * 100) + '%';
+      await pause(ms * (0.85 + Math.random() * 0.3));
+    }
+  },
+};
+const STEPS = {
+  enrollS: [['Detecting film edges', 'Outline and perspective correction', 550], ['Extracting Serial Key', 'Diagonal comparison of 64 x 64 cells', 750], ['Threshold filtering', 'Excluding the 10% least stable domains', 550]],
+  enrollP: [['Detecting film edges', 'Outline and perspective correction', 550], ['Calibrating emission colours', 'R, G and B references from this image', 600], ['Extracting PL Key', 'Chromaticity of 1,024 domains', 700], ['Threshold filtering', 'Excluding the 10% least stable domains', 550]],
+  checkS: [['Aligning film', 'Perspective, orientation and corner fit', 800], ['Reading Serial Key', 'Diagonal comparison of 64 x 64 cells', 600], ['Comparing with ledger', 'Hamming distance over valid domains', 550]],
+  checkP: [['Aligning film', 'Perspective, orientation and corner fit', 700], ['Calibrating emission colours', 'R, G and B references from this image', 500], ['Reading PL Key', 'Chromaticity of 1,024 domains', 550], ['Comparing with ledger', 'Hamming distance over valid domains', 500]],
+  newPL: [['Reading new PL Key', 'Chromaticity of 1,024 domains', 650], ['Threshold filtering', 'Excluding the 10% least stable domains', 450], ['Comparing with previous key', 'Renewal must change the pattern', 550]],
+};
 const toastEl = h('<div class="toast"></div>'); app.append(toastEl);
 let toastT; const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2200); };
 
@@ -364,13 +387,14 @@ function camera({ title, kind, virtuals = [], auto = false, initial = null }) {
       quad = Q || accept(P.detectQuad(src, kind), w, hh) || guide(w, hh);
       setHint('Check the orange outline. If it is off, drag the four corners onto the film edges, then press Use photo.');
       requestAnimationFrame(redraw);
+      if (demo()) { conf.hidden = true; setHint('Film detected'); requestAnimationFrame(() => drawQuad(quad, w, hh, false)); setTimeout(() => close(Object.assign(P.warpToWork(img, quad), { __photo: true })), 800); }
     }
     file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; const im = new Image(); im.onload = () => { usePhoto(im); if (auto && quad) {} }; im.src = URL.createObjectURL(f); });
     q('[data-v]').addEventListener('click', () => {
       if (vmenu) { vmenu.remove(); vmenu = null; return; }
       vmenu = h(`<div class="vmenu"><small>Virtual sample</small>${virtuals.map((v, i) => `<button data-i="${i}">${esc(v.label)}</button>`).join('')}</div>`);
       stage.append(vmenu);
-      vmenu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = virtuals[+b.dataset.i]; vmenu.remove(); vmenu = null; stopLive(); img = null; quad = null; work = v.make(); showStill(work); drawQuad(null, 1, 1); setHint('Virtual capture: ' + v.label); if (auto) setTimeout(() => close(work), 350); });
+      vmenu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = virtuals[+b.dataset.i]; vmenu.remove(); vmenu = null; stopLive(); img = null; quad = null; work = v.make(); showStill(work); drawQuad(null, 1, 1); setHint('Virtual capture: ' + v.label); if (auto || demo()) { conf.hidden = true; setTimeout(() => close(work), demo() ? 700 : 350); } });
     });
     q('[data-retake]').addEventListener('click', () => { img = null; work = null; quad = null; conf.hidden = true; bar.hidden = false; drawQuad(null, 1, 1); startLive(); });
     q('[data-use]').addEventListener('click', () => { if (work) return close(work); if (img && quad) close(Object.assign(P.warpToWork(img, quad), { __photo: true, __src: { img, quad: quad.map(c => c.slice()) } })); });
@@ -433,29 +457,30 @@ let MODE = 'real'; try { MODE = localStorage.getItem('puf.mode') || 'real'; } ca
 const setMode = m => { MODE = m; try { localStorage.setItem('puf.mode', m); } catch {} };
 const demo = () => MODE !== 'real';
 const rbits = () => Uint8Array.from({ length: 1024 }, () => Math.random() < 0.5 ? 1 : 0);
-const rtrits = () => Uint8Array.from({ length: 1024 }, () => { const u = Math.random(); return u < 0.33 ? 0 : u < 0.74 ? 1 : 2; });
+const rtrits = () => Uint8Array.from({ length: 1024 }, () => { const u = Math.random(); return u < 0.29 ? 0 : u < 0.70 ? 1 : 2; }); // R/G/B fractions as measured in the paper
 const rmask = f => { const m = new Uint8Array(1024).fill(1), idx = [...m.keys()].sort(() => Math.random() - 0.5); idx.slice(0, Math.round(1024 * f)).forEach(i => m[i] = 0); return m; };
 function noisy(key, kind, rate) { return Uint8Array.from(key, v => Math.random() < rate ? (kind === 'serial' ? 1 - v : (v + 1 + (Math.random() < 0.5 ? 0 : 1)) % 3) : v); }
 const DEMO_REF = [[0.60, 0.27, 0.13], [0.22, 0.60, 0.18], [0.24, 0.24, 0.52]];
 function demoEnroll(kind) { return kind === 'serial' ? { key: rbits(), mask: rmask(ST.th.f) } : { key: rtrits(), mask: rmask(ST.th.f), ref: DEMO_REF }; }
 function demoCheck(ref, mask, kind) {
-  const key = MODE === 'accept' ? noisy(ref, kind, 0.004 + Math.random() * 0.016) : kind === 'serial' ? rbits() : rtrits();
+  // phone readout is noisier than the paper's microscope (TF intra-HD 0.0047 / 0.0104), so accept draws 3 to 8% (Serial) and 4 to 10% (PL)
+  const key = MODE === 'accept' ? noisy(ref, kind, kind === 'serial' ? 0.03 + Math.random() * 0.05 : 0.04 + Math.random() * 0.06) : kind === 'serial' ? rbits() : rtrits();
   return { hd: P.hd(key, ref, mask), t: { dx: 0, dy: 0, r: 0, s: 1 }, key };
 }
 async function checkSerial(d, work) {
   const k = P.s2k(d.serial), m = P.s2k(d.smask);
-  const r = demo() ? (await pause(900), demoCheck(k, m, 'serial')) : P.match(work, k, m, 'serial', null, { polish: work.__photo });
+  const r = demo() ? (await busy.run(STEPS.checkS), demoCheck(k, m, 'serial')) : P.match(work, k, m, 'serial', null, { polish: work.__photo });
   return { ...r, ref: k, mask: m, ok: r.hd <= ST.th.s };
 }
 async function checkPL(d, work) {
   const k = P.s2k(d.pl), m = P.s2k(d.pmask);
-  const r = demo() ? (await pause(900), demoCheck(k, m, 'pl')) : P.match(work, k, m, 'pl', d.pref, { polish: work.__photo });
+  const r = demo() ? (await busy.run(STEPS.checkP), demoCheck(k, m, 'pl')) : P.match(work, k, m, 'pl', d.pref, { polish: work.__photo });
   return { ...r, ref: k, mask: m, ok: r.hd <= ST.th.p };
 }
 // new PL Key after reset and re-spray: similarity to the old key, and the new key
 async function newPL(d, wu) {
   const oldK = P.s2k(d.pl), oldM = P.s2k(d.pmask);
-  if (demo()) { await pause(900); const nk = demoEnroll('pl'); return { sim: 1 - P.hd(nk.key, oldK, oldM), nk, oldK }; }
+  if (demo()) { await busy.run(STEPS.newPL); const nk = demoEnroll('pl'); return { sim: 1 - P.hd(nk.key, oldK, oldM), nk, oldK }; }
   const m = P.match(wu, oldK, oldM, 'pl', d.pref, { polish: wu.__photo });
   return { sim: 1 - m.hd, nk: P.enroll(wu, 'pl', ST.th.f), oldK };
 }
@@ -529,7 +554,7 @@ SCREENS.enroll = () => {
     if (!w) return;
     await busy.on(isS ? 'Extracting Serial Key' : 'Extracting PL Key', 'Diagonal comparison, then threshold filtering');
     await pause(350);
-    if (demo()) await pause(600);
+    if (demo()) await busy.run(isS ? STEPS.enrollS : STEPS.enrollP);
     const r = demo() ? demoEnroll(isS ? 'serial' : 'pl') : P.enroll(w, isS ? 'serial' : 'pl', ST.th.f); busy.off();
     if (isS) { st.wv = w; st.ser = r; st.virtV = !w.__photo; } else { st.wu = w; st.pl = r; st.virtU = !w.__photo; }
     render();
@@ -593,7 +618,7 @@ SCREENS.result = (p) => {
     <p class="mut" style="font-size:12.5px;margin:10px 0 0">Orange: differing domains. Grey: excluded by the threshold filter.</p>`;
   s.body.querySelector('[data-s]').append(fig(keyCanvas(p.rs.ref, 'serial', p.rs.mask), 'Enrolled'), fig(keyCanvas(p.rs.key, 'serial'), 'Measured'), fig(keyCanvas(p.rs.key, 'serial', p.rs.mask, p.rs.ref), 'Mismatch'));
   if (p.rp) s.body.querySelector('[data-p]').append(fig(keyCanvas(p.rp.ref, 'pl', p.rp.mask), 'Enrolled'), fig(keyCanvas(p.rp.key, 'pl'), 'Measured'), fig(keyCanvas(p.rp.key, 'pl', p.rp.mask, p.rp.ref), 'Mismatch'));
-  const canFix = !ok && (p.wv.__src || (p.wu && p.wu.__src));
+  const canFix = !demo() && !ok && (p.wv.__src || (p.wu && p.wu.__src));
   s.foot.innerHTML = `${canFix ? '<button class="btn acc" data-fix>Adjust the outline and check again</button>' : ''}<div class="row2"><button class="btn" data-home>Home</button><button class="btn pri" data-again>Scan again</button></div>`;
   s.foot.querySelector('[data-home]').addEventListener('click', home);
   s.foot.querySelector('[data-again]').addEventListener('click', () => { back(); setTimeout(() => runVerify(p.st), 380); });
@@ -807,7 +832,7 @@ SCREENS.settings = () => {
   const s = shell('Settings');
   const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
   s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
-    <p class="mut mono" style="font-size:12px">Build 2026-12-20h (lab logo)</p>
+    <p class="mut mono" style="font-size:12px">Build 2026-12-20i (demo loading, realistic HD)</p>
     <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
   s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
   s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Demo mode</div><div class="seg" data-mode>${[['real', 'Real'], ['accept', 'Always accept'], ['reject', 'Always reject']].map(([k, l]) => `<button data-m="${k}" class="${MODE === k ? 'on' : ''}">${l}</button>`).join('')}</div>
