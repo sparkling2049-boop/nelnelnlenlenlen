@@ -160,7 +160,7 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .sh-top b{flex:1;text-align:center;font-weight:600}
 .sh-top .ib:hover{background:#222}
 .sh-stage{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none}
-.sq{position:relative;width:min(56%,230px);aspect-ratio:1;border-radius:22px;overflow:hidden;background:#111;transition:width .32s cubic-bezier(.2,.8,.2,1);cursor:zoom-in;touch-action:none}
+.sq{position:relative;width:min(28%,115px);aspect-ratio:1;border-radius:14px;overflow:hidden;background:#111;transition:width .32s cubic-bezier(.2,.8,.2,1);cursor:zoom-in;touch-action:none}
 .sq.big{width:min(100%,calc(100dvh - 340px));cursor:zoom-out}
 .sh-stage video,.sh-stage canvas.view{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}
 .sh-stage video.on,.sh-stage canvas.view.on{opacity:1}
@@ -847,7 +847,7 @@ SCREENS.settings = () => {
   const s = shell('Settings');
   const f = [['s', 'Serial Key: max Hamming distance', 0, 0.5], ['p', 'PL Key: max Hamming distance', 0, 0.66], ['r', 'Renewal: max similarity to old PL Key', 0.3, 1], ['f', 'Threshold filter: excluded fraction', 0, 0.5]];
   s.body.innerHTML = `${f.map(([k, l, mn, mx]) => `<label class="set"><span>${l}</span><input class="field mono" type="number" step="0.01" min="${mn}" max="${mx}" data-k="${k}" value="${ST.th[k]}"></label>`).join('')}
-    <p class="mut mono" style="font-size:12px">Build 2026-12-20j (square viewfinder)</p>
+    <p class="mut mono" style="font-size:12px">Build 2026-12-20k (smaller viewfinder)</p>
     <p class="mut" style="font-size:13px">Measured on virtual films and tilted photos: same film 0.01 to 0.11, other film about 0.43 (Serial); re-sprayed film about 0.6 (PL). Set these from your own repeated scans.</p>`;
   s.body.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) { ST.th[i.dataset.k] = v; saveLocal(); toast('Saved'); } }));
   s.body.insertAdjacentHTML('beforeend', `<div class="lbl">Demo mode</div><div class="seg" data-mode>${[['real', 'Real'], ['accept', 'Always accept'], ['reject', 'Always reject']].map(([k, l]) => `<button data-m="${k}" class="${MODE === k ? 'on' : ''}">${l}</button>`).join('')}</div>
