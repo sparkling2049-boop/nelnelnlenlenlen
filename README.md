@@ -1,4 +1,3 @@
-# Dual-key PUF verifier
 
 ## GitHub Pages에 올리는 법
 
