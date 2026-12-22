@@ -1,7 +1,5 @@
 # Dual-key PUF verifier
 
-M-SCP 이중 보안 PUF 시연용 웹앱입니다. 서버 없이 정적 파일 두 개(`index.html`, `core.js`)로 동작합니다.
-
 ## GitHub Pages에 올리는 법
 
 1. GitHub에서 새 저장소를 만듭니다 (예: `puf-verifier`). 비공개 저장소의 Pages는 유료 플랜에서만 되니, 무료 계정이면 Public으로 만드세요.
